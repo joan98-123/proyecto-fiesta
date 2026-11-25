@@ -1,0 +1,471 @@
+{% extends 'base.html' %}
+{% block title %}Panel de Control — {{ EVENTO_NOMBRE }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 fade-in">
+
+  <!-- Barra de acciones rápidas -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Panel de Control en Vivo</h1>
+      <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+        Auto-actualización cada 5 segundos · Padrón cargado: <strong id="kpi-padron" class="text-violet-300">{{ total_padron }}</strong> alumnos
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <a href="{% url 'acceso:escaner' %}"
+         class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 transition">
+        Abrir Escáner QR
+      </a>
+      <button type="button" onclick="abrirModalPadron()"
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/10 transition">
+        Importar Padrón
+      </button>
+      <button type="button" onclick="abrirModalPagados()"
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-violet-200 bg-violet-600/30 hover:bg-violet-600/45 border border-violet-400/30 transition">
+        Importar Pagados (Excel)
+      </button>
+      <a href="{% url 'acceso:exportar_excel' %}"
+         class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-night-950 bg-gold-400 hover:bg-gold-500 transition shadow-lg shadow-amber-500/20">
+        Exportar Excel (.xlsx)
+      </a>
+    </div>
+  </div>
+
+  <!-- KPIs EN VIVO -->
+  <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+    <div class="glass-card rounded-2xl p-4 sm:p-5">
+      <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Recaudación Total</p>
+      <p id="kpi-recaudado" class="font-mono text-xl sm:text-2xl font-extrabold text-gold-400 mt-1">S/ 0.00</p>
+      <p class="text-[11px] text-slate-500 mt-1"><span id="kpi-pagados">0</span> entradas confirmadas</p>
+    </div>
+    <div class="glass-card rounded-2xl p-4 sm:p-5">
+      <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Tarifas (S/60 vs S/40)</p>
+      <p class="font-mono text-xl sm:text-2xl font-extrabold text-white mt-1">
+        <span id="kpi-60" class="text-violet-400">0</span>
+        <span class="text-slate-600 text-base mx-1">/</span>
+        <span id="kpi-40" class="text-sky-400">0</span>
+      </p>
+      <p class="text-[11px] text-slate-500 mt-1">Matriculados / Externos</p>
+    </div>
+    <div class="glass-card rounded-2xl p-4 sm:p-5 border-emerald-500/20">
+      <p class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">Aforo Dentro Ahora</p>
+      <p id="kpi-aforo" class="font-mono text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">0</p>
+      <p class="text-[11px] text-slate-500 mt-1">Estado INGRESADO</p>
+    </div>
+    <div class="glass-card rounded-2xl p-4 sm:p-5">
+      <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Salidas Registradas</p>
+      <p id="kpi-salidas" class="font-mono text-xl sm:text-2xl font-extrabold text-sky-300 mt-1">0</p>
+      <p class="text-[11px] text-slate-500 mt-1">Reingresos habilitados</p>
+    </div>
+    <div class="glass-card rounded-2xl p-4 sm:p-5 col-span-2 lg:col-span-1 border-amber-500/25">
+      <p class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Pagos Pendientes</p>
+      <p id="kpi-pendientes" class="font-mono text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1">0</p>
+      <p class="text-[11px] text-slate-500 mt-1">Esperando confirmación</p>
+    </div>
+  </div>
+
+  <!-- COLA DE VALIDACIÓN DE PAGOS EN TIEMPO REAL -->
+  <section class="glass-card rounded-3xl p-5 sm:p-6 border border-amber-500/20">
+    <div class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <span id="badge-pendientes-pulse" class="w-2.5 h-2.5 rounded-full bg-amber-400 hidden animate-ping"></span>
+        <h2 class="text-base sm:text-lg font-bold text-white">Cola de Pagos Pendientes (Puerta / Caja)</h2>
+      </div>
+      <span id="contador-cola" class="text-xs font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">0 en espera</span>
+    </div>
+    <div id="lista-pendientes" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+      <p class="text-xs text-slate-500 col-span-full py-4 text-center">No hay pagos pendientes en este momento.</p>
+    </div>
+  </section>
+
+  <!-- TABLA GENERAL DE ASISTENTES CON BUSCADOR Y FILTROS -->
+  <section class="glass-card rounded-3xl p-5 sm:p-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+      <h2 class="text-base sm:text-lg font-bold text-white">Gestión General de Asistentes</h2>
+      <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
+        <input id="filtro-q" type="search" placeholder="Buscar DNI, nombre o código..."
+               class="input-dark rounded-xl px-3.5 py-2 text-xs sm:text-sm w-full sm:w-64">
+        <select id="filtro-pago" class="input-dark rounded-xl px-3 py-2 text-xs sm:text-sm">
+          <option value="">Todos los pagos</option>
+          <option value="PAGADO">Pagado</option>
+          <option value="PENDIENTE_PAGO">Pendiente</option>
+          <option value="ANULADO">Anulado</option>
+        </select>
+        <select id="filtro-presencia" class="input-dark rounded-xl px-3 py-2 text-xs sm:text-sm">
+          <option value="">Toda presencia</option>
+          <option value="INGRESADO">Dentro (INGRESADO)</option>
+          <option value="FUERA">Fuera (FUERA)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-left border-collapse text-xs sm:text-sm">
+        <thead>
+          <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400">
+            <th class="py-3 px-3">Asistente / DNI</th>
+            <th class="py-3 px-3">Tarifa</th>
+            <th class="py-3 px-3">Pago</th>
+            <th class="py-3 px-3">Presencia</th>
+            <th class="py-3 px-3 hidden lg:table-cell">Aprobado</th>
+            <th class="py-3 px-3 text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-asistentes" class="divide-y divide-white/5">
+          <tr><td colspan="6" class="py-8 text-center text-slate-500">Cargando datos...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<!-- MODAL: VER / REENVIAR QR -->
+<div id="modal-qr" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-card rounded-3xl max-w-sm w-full p-6 text-center relative fade-in">
+    <button type="button" onclick="cerrarModal('modal-qr')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">&times;</button>
+    <h3 id="mqr-nombre" class="text-base font-bold text-white uppercase pr-6"></h3>
+    <p id="mqr-sub" class="text-xs font-mono text-slate-400 mt-1 mb-4"></p>
+    <div class="bg-white p-3 rounded-2xl inline-block mb-4">
+      <img id="mqr-img" src="" alt="QR" class="w-52 h-52">
+    </div>
+    <div class="grid grid-cols-2 gap-2.5">
+      <a id="mqr-download" href="#" download class="py-2.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white">Descargar PNG</a>
+      <a id="mqr-wa" href="#" target="_blank" rel="noopener noreferrer" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">WhatsApp (1 clic)</a>
+    </div>
+    <button id="mqr-bot-btn" type="button" onclick="reenviarWhatsappBot()"
+            class="hidden mt-2.5 w-full py-2.5 rounded-xl text-xs font-bold bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-500/30 transition">
+      ⚡ Enviar Imagen QR Automático (WAHA / Evolution)
+    </button>
+  </div>
+</div>
+
+<!-- MODAL: IMPORTAR PAGADOS (PREVENTA EXCEL) -->
+<div id="modal-pagados" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-card rounded-3xl max-w-md w-full p-6 relative fade-in border border-violet-500/30">
+    <button type="button" onclick="cerrarModal('modal-pagados')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">&times;</button>
+    <h3 class="text-lg font-bold text-white">Importar Pagados (Preventa)</h3>
+    <p class="text-xs text-slate-400 mt-1 mb-4">
+      Sube el Excel (<strong>.xlsx</strong> o <strong>.csv</strong>) con las personas que <strong>ya pagaron</strong>. Se crearán como <strong>PAGADO</strong> y se generará su QR automáticamente para que puedan descargarlo desde <em>Consultar mi QR</em>.
+    </p>
+    <form id="form-pagados" class="space-y-4">
+      {% csrf_token %}
+      <input id="inp-archivo-pagados" type="file" name="archivo" accept=".xlsx,.csv" required
+             class="block w-full text-xs text-slate-300 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
+      <button id="btn-subir-pagados" type="submit"
+              class="w-full py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500">
+        Importar y Generar QRs
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: IMPORTAR PADRÓN -->
+<div id="modal-padron" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="glass-card rounded-3xl max-w-md w-full p-6 relative fade-in">
+    <button type="button" onclick="cerrarModal('modal-padron')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">&times;</button>
+    <h3 class="text-lg font-bold text-white">Importar Padrón de Matriculados</h3>
+    <p class="text-xs text-slate-400 mt-1 mb-4">
+      Sube un archivo <strong>.csv</strong>, <strong>.xlsx</strong> o <strong>.db</strong> con columnas de Código de Alumno, DNI y Apellidos/Nombres.
+    </p>
+    <form id="form-padron" class="space-y-4">
+      {% csrf_token %}
+      <input id="inp-archivo-padron" type="file" name="archivo" accept=".csv,.xlsx,.db,.sqlite,.sqlite3" required
+             class="block w-full text-xs text-slate-300 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white hover:file:bg-violet-500 cursor-pointer">
+      <button id="btn-subir-padron" type="submit"
+              class="w-full py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500">
+        Cargar al Padrón
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let ultimoConteoPendientes = 0;
+  let searchTimer = null;
+
+  function abrirModalPadron() { document.getElementById('modal-padron').classList.remove('hidden'); }
+  function abrirModalPagados() { document.getElementById('modal-pagados').classList.remove('hidden'); }
+  function cerrarModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+  async function cargarDashboard() {
+    const params = new URLSearchParams({
+      q: document.getElementById('filtro-q').value.trim(),
+      estado_pago: document.getElementById('filtro-pago').value,
+      estado_asistencia: document.getElementById('filtro-presencia').value,
+    });
+
+    try {
+      const res = await fetch(`{% url 'acceso:api_dashboard_datos' %}?${params.toString()}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok) return;
+
+      // Actualizar KPIs
+      const k = data.kpis;
+      document.getElementById('kpi-recaudado').textContent = `S/ ${k.total_recaudado}`;
+      document.getElementById('kpi-pagados').textContent = k.total_pagados;
+      document.getElementById('kpi-60').textContent = k.cant_60;
+      document.getElementById('kpi-40').textContent = k.cant_40;
+      document.getElementById('kpi-aforo').textContent = k.aforo_actual;
+      document.getElementById('kpi-salidas').textContent = k.total_salidas;
+      document.getElementById('kpi-pendientes').textContent = k.total_pendientes;
+      document.getElementById('kpi-padron').textContent = k.total_padron;
+      document.getElementById('contador-cola').textContent = `${k.total_pendientes} en espera`;
+
+      const pulse = document.getElementById('badge-pendientes-pulse');
+      pulse.classList.toggle('hidden', k.total_pendientes === 0);
+
+      if (k.total_pendientes > ultimoConteoPendientes) {
+        showToast(`¡Nueva solicitud de pago en puerta! (${k.total_pendientes} pendientes)`, 'warning');
+      }
+      ultimoConteoPendientes = k.total_pendientes;
+
+      renderPendientes(data.pendientes);
+      renderTabla(data.asistentes);
+    } catch (_) {}
+  }
+
+  function renderPendientes(lista) {
+    const cont = document.getElementById('lista-pendientes');
+    if (!lista.length) {
+      cont.innerHTML = '<p class="text-xs text-slate-500 col-span-full py-4 text-center">No hay pagos pendientes en este momento.</p>';
+      return;
+    }
+    cont.innerHTML = lista.map(t => `
+      <div class="rounded-2xl bg-night-950/80 border border-amber-500/25 p-4 flex flex-col justify-between gap-3">
+        <div>
+          <div class="flex items-start justify-between gap-2">
+            <p class="text-sm font-bold text-white leading-snug">${escapeHtml(t.apellidos_nombres)}</p>
+            <span class="font-mono text-base font-extrabold text-gold-400 shrink-0">S/ ${escapeHtml(t.monto)}</span>
+          </div>
+          <p class="font-mono text-[11px] text-slate-400 mt-1">
+            DNI ${escapeHtml(t.dni)} · ${escapeHtml(t.codigo_alumno)} · ${escapeHtml(t.creado_en)}
+          </p>
+          <span class="inline-block mt-2 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/25">
+            ${escapeHtml(t.metodo_pago_display)} · ${t.es_matriculado ? 'Matriculado' : 'Externo'}
+          </span>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="confirmarPago(${t.id})"
+                  class="flex-1 py-2.5 rounded-xl text-xs font-bold text-night-950 bg-emerald-400 hover:bg-emerald-300 transition">
+            ✓ Confirmar Pago
+          </button>
+          <button type="button" onclick="anularTicket(${t.id})"
+                  class="px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition">
+            Anular
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function renderTabla(lista) {
+    const tbody = document.getElementById('tabla-asistentes');
+    if (!lista.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Sin resultados para los filtros seleccionados.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = lista.map(t => {
+      const badgePago = t.estado_pago === 'PAGADO'
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Pagado</span>'
+        : t.estado_pago === 'PENDIENTE_PAGO'
+          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pendiente</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">Anulado</span>';
+
+      const badgePresencia = t.estado_asistencia === 'INGRESADO'
+        ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200">● Dentro</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-700/60 text-slate-300">○ Fuera</span>';
+
+      return `
+        <tr class="hover:bg-white/[0.02] transition">
+          <td class="py-3 px-3">
+            <p class="font-semibold text-white">${escapeHtml(t.apellidos_nombres)}</p>
+            <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)} · Cel: ${escapeHtml(t.celular)}</p>
+          </td>
+          <td class="py-3 px-3">
+            <p class="font-mono font-bold text-gold-400">S/ ${escapeHtml(t.monto)}</p>
+            <p class="text-[11px] text-slate-400">${escapeHtml(t.metodo_pago_display)}</p>
+          </td>
+          <td class="py-3 px-3">${badgePago}</td>
+          <td class="py-3 px-3">
+            ${badgePresencia}
+            <p class="text-[10px] text-slate-500 mt-0.5">In: ${t.total_ingresos} / Out: ${t.total_salidas}</p>
+          </td>
+          <td class="py-3 px-3 hidden lg:table-cell text-xs text-slate-400">
+            ${escapeHtml(t.aprobado_por)}<br><span class="text-[10px]">${escapeHtml(t.pagado_en)}</span>
+          </td>
+          <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
+            ${t.estado_pago === 'PENDIENTE_PAGO' ? `<button onclick="confirmarPago(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30">Confirmar</button>` : ''}
+            ${t.estado_pago === 'PAGADO' ? `<button onclick="verQrAdmin(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-500/20 text-violet-200 hover:bg-violet-500/30">Ver QR</button>` : ''}
+            ${t.estado_pago !== 'ANULADO' ? `<button onclick="anularTicket(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 hover:bg-rose-500/25">Anular</button>` : ''}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  let modalTicketIdActual = null;
+
+  function mostrarModalQrTicket(t, ticketId = null) {
+    modalTicketIdActual = ticketId;
+    document.getElementById('mqr-nombre').textContent = t.apellidos_nombres;
+    document.getElementById('mqr-sub').textContent = `DNI ${t.dni} · S/ ${t.monto}${t.celular ? ' · Cel: ' + t.celular : ' · Sin celular'}`;
+    document.getElementById('mqr-img').src = t.qr_base64;
+    document.getElementById('mqr-download').href = t.qr_download_url;
+    const waBtn = document.getElementById('mqr-wa');
+    const botBtn = document.getElementById('mqr-bot-btn');
+    if (t.whatsapp_url) {
+      waBtn.href = t.whatsapp_url;
+      waBtn.classList.remove('hidden');
+      botBtn.classList.toggle('hidden', !ticketId);
+    } else {
+      waBtn.classList.add('hidden');
+      botBtn.classList.add('hidden');
+    }
+    document.getElementById('modal-qr').classList.remove('hidden');
+  }
+
+  async function reenviarWhatsappBot() {
+    if (!modalTicketIdActual) return;
+    const btn = document.getElementById('mqr-bot-btn');
+    btn.disabled = true;
+    btn.textContent = 'Enviando QR por WhatsApp...';
+    try {
+      const res = await fetch(`/panel/api/ticket/${modalTicketIdActual}/enviar-whatsapp/`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
+      });
+      const data = await res.json();
+      showToast(data.mensaje, data.ok ? 'success' : 'warning');
+    } catch (_) {
+      showToast('Error de red al contactar el servidor.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '⚡ Enviar Imagen QR Automático (WAHA / Evolution)';
+    }
+  }
+
+  async function confirmarPago(ticketId) {
+    try {
+      const res = await fetch(`/panel/api/confirmar-pago/${ticketId}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (data.ok && data.whatsapp_auto && data.whatsapp_auto.enviado) {
+        showToast(`✓ Pago confirmado y QR enviado por WhatsApp (${data.whatsapp_auto.provider}) automáticamente.`, 'success');
+      } else {
+        showToast(data.mensaje || 'Actualizado', data.ok ? 'success' : 'error');
+      }
+      cargarDashboard();
+      if (data.ok && data.ticket) {
+        mostrarModalQrTicket(data.ticket, ticketId);
+      }
+    } catch (_) {
+      showToast('Error de red al confirmar pago.', 'error');
+    }
+  }
+
+  async function anularTicket(ticketId) {
+    if (!confirm('¿Seguro que deseas anular esta entrada? El QR dejará de funcionar inmediatamente.')) return;
+    try {
+      const res = await fetch(`/panel/api/anular/${ticketId}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      showToast(data.mensaje || 'Anulado', data.ok ? 'warning' : 'error');
+      cargarDashboard();
+    } catch (_) {
+      showToast('Error de red al anular.', 'error');
+    }
+  }
+
+  async function verQrAdmin(ticketId) {
+    try {
+      const res = await fetch(`/panel/api/ticket/${ticketId}/qr/`);
+      const data = await res.json();
+      if (!data.ok) { showToast(data.mensaje, 'error'); return; }
+      mostrarModalQrTicket(data.ticket, ticketId);
+    } catch (_) {
+      showToast('No se pudo cargar el QR.', 'error');
+    }
+  }
+
+  // Importación de Pagados (Preventa Excel)
+  document.getElementById('form-pagados').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-subir-pagados');
+    btn.disabled = true;
+    btn.textContent = 'Importando y generando QRs...';
+    const fd = new FormData(e.target);
+    try {
+      const res = await fetch("{% url 'acceso:importar_pagados' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(data.mensaje, 'success');
+        cerrarModal('modal-pagados');
+        e.target.reset();
+        cargarDashboard();
+      } else {
+        showToast(data.mensaje || 'Error al importar el Excel de pagados.', 'error');
+      }
+    } catch (_) {
+      showToast('Error de conexión al subir pagados.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Importar y Generar QRs';
+    }
+  });
+
+  // Importación de Padrón
+  document.getElementById('form-padron').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-subir-padron');
+    btn.disabled = true;
+    btn.textContent = 'Importando...';
+    const fd = new FormData(e.target);
+    try {
+      const res = await fetch("{% url 'acceso:importar_padron' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
+        body: fd,
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast(data.mensaje, 'success');
+        cerrarModal('modal-padron');
+        e.target.reset();
+        cargarDashboard();
+      } else {
+        showToast(data.mensaje || 'Error al importar el archivo.', 'error');
+      }
+    } catch (_) {
+      showToast('Error de conexión al subir padrón.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Cargar al Padrón';
+    }
+  });
+
+  // Filtros en vivo
+  document.getElementById('filtro-q').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(cargarDashboard, 250);
+  });
+  document.getElementById('filtro-pago').addEventListener('change', cargarDashboard);
+  document.getElementById('filtro-presencia').addEventListener('change', cargarDashboard);
+
+  cargarDashboard();
+  setInterval(cargarDashboard, 5000);
+</script>
+{% endblock %}

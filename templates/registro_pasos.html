@@ -1,0 +1,556 @@
+{% extends 'base.html' %}
+{% block title %}Registro de Entrada — {{ EVENTO_NOMBRE }}{% endblock %}
+
+{% block content %}
+<div class="max-w-2xl mx-auto">
+
+  <!-- Cabecera del evento -->
+  <div class="text-center mb-7 fade-in">
+    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-semibold tracking-widest uppercase bg-violet-500/15 text-violet-300 border border-violet-500/25 mb-3">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+      Venta y Validación en Puerta
+    </span>
+    <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-slate-100 to-gold-400 bg-clip-text text-transparent">
+      Obtén tu Pase Digital QR
+    </h1>
+    <p class="text-sm text-slate-400 mt-2">
+      Matriculados <span class="text-gold-400 font-semibold">S/ {{ TARIFA_MATRICULADO }}</span> · Externos <span class="text-emerald-400 font-semibold">S/ {{ TARIFA_EXTERNO }}</span>
+    </p>
+  </div>
+
+  <!-- Switcher: Nuevo Registro vs Consultar mi Pase -->
+  <div class="flex p-1 rounded-2xl bg-night-900/80 border border-white/10 mb-6">
+    <button id="tab-registro" type="button" onclick="switchMode('registro')"
+            class="flex-1 py-2.5 text-sm font-semibold rounded-xl transition bg-violet-600 text-white shadow-lg shadow-violet-600/25">
+      Registrarme Ahora
+    </button>
+    <button id="tab-consulta" type="button" onclick="switchMode('consulta')"
+            class="flex-1 py-2.5 text-sm font-semibold rounded-xl transition text-slate-400 hover:text-white">
+      Consultar / Descargar mi QR
+    </button>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODO 1: FLUJO GUIADO DE 4 PASOS (STEPPER UI)                       -->
+  <!-- ================================================================== -->
+  <div id="panel-registro">
+    <!-- Barra de progreso de 4 etapas -->
+    <div class="glass-card rounded-2xl p-4 sm:p-5 mb-6">
+      <div class="grid grid-cols-4 gap-2 relative">
+        <div class="step-item flex flex-col items-center text-center" data-step="1">
+          <div class="step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-violet-600 border-violet-400 text-white shadow-lg shadow-violet-500/30">1</div>
+          <span class="text-[11px] sm:text-xs font-medium mt-1.5 text-white">Datos</span>
+        </div>
+        <div class="step-item flex flex-col items-center text-center" data-step="2">
+          <div class="step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-night-950 border-white/15 text-slate-500">2</div>
+          <span class="text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500">Pago</span>
+        </div>
+        <div class="step-item flex flex-col items-center text-center" data-step="3">
+          <div class="step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-night-950 border-white/15 text-slate-500">3</div>
+          <span class="text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500">Generar QR</span>
+        </div>
+        <div class="step-item flex flex-col items-center text-center" data-step="4">
+          <div class="step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-night-950 border-white/15 text-slate-500">4</div>
+          <span class="text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500">Pase Listo</span>
+        </div>
+      </div>
+      <div class="w-full h-1.5 bg-white/5 rounded-full mt-4 overflow-hidden">
+        <div id="stepper-bar" class="h-full bg-gradient-to-r from-violet-500 via-fuchsia-500 to-gold-400 rounded-full transition-all duration-500" style="width: 25%;"></div>
+      </div>
+    </div>
+
+    <!-- PASO 1: FORMULARIO DE REGISTRO -->
+    <section id="step-1" class="glass-card rounded-3xl p-5 sm:p-8 fade-in">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-white">Paso 1 · Registro de Datos</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Tu tarifa se calcula automáticamente según el padrón de matriculados.</p>
+        </div>
+      </div>
+
+      <!-- Banner dinámico de tarifa -->
+      <div id="tarifa-preview" class="rounded-2xl p-4 mb-6 border border-white/10 bg-night-950/70 flex items-center justify-between gap-4 transition-all">
+        <div>
+          <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Tarifa Calculada</p>
+          <p id="tarifa-etiqueta" class="text-sm font-medium text-slate-200 mt-0.5">Ingresa tu DNI o Código para verificar</p>
+        </div>
+        <div class="text-right">
+          <span id="tarifa-monto" class="font-mono text-2xl sm:text-3xl font-extrabold text-gold-400">S/ --</span>
+        </div>
+      </div>
+
+      <form id="form-registro" class="space-y-4" novalidate>
+        {% csrf_token %}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="inp-dni" class="block text-xs font-semibold text-slate-300 mb-1.5">DNI (8 dígitos exactos) *</label>
+            <input id="inp-dni" name="dni" type="text" inputmode="numeric" maxlength="8" required
+                   placeholder="Ej: 71234561"
+                   class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono tracking-wider">
+            <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="dni"></p>
+          </div>
+          <div>
+            <label for="inp-codigo" class="block text-xs font-semibold text-slate-300 mb-1.5">Código de Alumno <span class="text-slate-500 font-normal">(si eres matriculado)</span></label>
+            <input id="inp-codigo" name="codigo_alumno" type="text" maxlength="30"
+                   placeholder="Ej: 20210001"
+                   class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono uppercase">
+            <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="codigo_alumno"></p>
+          </div>
+        </div>
+
+        <div>
+          <label for="inp-nombre" class="block text-xs font-semibold text-slate-300 mb-1.5">Apellidos y Nombres Completos *</label>
+          <input id="inp-nombre" name="apellidos_nombres" type="text" maxlength="200" required
+                 placeholder="Ej: QUISPE MAMANI, CARLOS ALBERTO"
+                 class="input-dark w-full rounded-xl px-4 py-3 text-sm uppercase">
+          <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="apellidos_nombres"></p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="inp-celular" class="block text-xs font-semibold text-slate-300 mb-1.5">Celular / WhatsApp (9 dígitos) *</label>
+            <input id="inp-celular" name="celular" type="tel" inputmode="numeric" maxlength="9" required
+                   placeholder="Ej: 987654321"
+                   class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono tracking-wider">
+            <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="celular"></p>
+          </div>
+          <div>
+            <label for="inp-metodo" class="block text-xs font-semibold text-slate-300 mb-1.5">Método de Pago en Puerta *</label>
+            <select id="inp-metodo" name="metodo_pago" class="input-dark w-full rounded-xl px-4 py-3 text-sm">
+              <option value="YAPE">Yape</option>
+              <option value="PLIN">Plin</option>
+              <option value="EFECTIVO">Efectivo en Caja</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="registro-error-global" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-200"></div>
+
+        <button id="btn-enviar-registro" type="submit"
+                class="w-full mt-2 py-3.5 rounded-xl font-bold text-sm tracking-wide text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 shadow-lg shadow-violet-600/30 transition active:scale-[0.99] flex items-center justify-center gap-2">
+          Continuar al Pago
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6"/></svg>
+        </button>
+      </form>
+    </section>
+
+    <!-- PASO 2: VERIFICACIÓN DE PAGO (ESPERA EN TIEMPO REAL) -->
+    <section id="step-2" class="hidden glass-card rounded-3xl p-5 sm:p-8 fade-in">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center pulse-gold mb-4">
+          <svg class="w-8 h-8 text-gold-400 animate-spin" style="animation-duration: 3s;" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+            <path class="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z"></path>
+          </svg>
+        </div>
+        <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-500/30">
+          Estado: PENDIENTE DE PAGO
+        </span>
+        <h2 class="text-xl sm:text-2xl font-bold text-white mt-3">Realiza tu pago en puerta</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Apenas el staff confirme tu pago, esta pantalla desbloqueará tu <strong class="text-white">Pase QR automáticamente</strong>.
+        </p>
+      </div>
+
+      <div class="rounded-2xl bg-night-950/80 border border-white/10 p-5 space-y-3 mb-5">
+        <div class="flex justify-between items-center border-b border-white/5 pb-3">
+          <span class="text-xs text-slate-400">Monto Exacto a Pagar</span>
+          <span id="p2-monto" class="font-mono text-3xl font-extrabold text-gold-400">S/ 0.00</span>
+        </div>
+        <div class="flex justify-between text-xs sm:text-sm">
+          <span class="text-slate-400">Asistente</span>
+          <span id="p2-nombre" class="font-semibold text-white text-right"></span>
+        </div>
+        <div class="flex justify-between text-xs sm:text-sm">
+          <span class="text-slate-400">DNI / Tarifa</span>
+          <span id="p2-dni-tipo" class="font-mono text-slate-200"></span>
+        </div>
+        <div class="flex justify-between text-xs sm:text-sm">
+          <span class="text-slate-400">Método Seleccionado</span>
+          <span id="p2-metodo" class="font-semibold text-violet-300"></span>
+        </div>
+      </div>
+
+      <!-- Datos de Yape / Plin / Efectivo -->
+      <div class="rounded-2xl bg-gradient-to-br from-violet-950/60 to-night-950 border border-violet-500/25 p-5 mb-5">
+        <p class="text-xs font-bold uppercase tracking-wider text-violet-300 mb-2">Instrucciones de Pago (Yape / Plin / Caja)</p>
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="text-xs text-slate-400">Número Yape / Plin:</p>
+            <p class="font-mono text-xl font-bold text-white tracking-wider">{{ YAPE_PLIN_NUMERO }}</p>
+            <p class="text-xs text-slate-400 mt-0.5">Titular: <span class="text-slate-200">{{ YAPE_PLIN_TITULAR }}</span></p>
+          </div>
+          <button type="button" onclick="copiarNumero()"
+                  class="px-4 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition self-start sm:self-center">
+            Copiar Número
+          </button>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-3 border-t border-white/5 pt-2.5">
+          Muestra tu constancia o cancela en efectivo indicando tu <strong>DNI</strong> al encargado de caja.
+        </p>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-slate-400">
+        <span class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          Verificando confirmación en vivo...
+        </span>
+        <button type="button" onclick="resetearFlujo()" class="text-slate-400 hover:text-white underline">
+          Nuevo registro
+        </button>
+      </div>
+    </section>
+
+    <!-- PASO 3 (TRANSICIÓN BREVE) + PASO 4: PASE DIGITAL QR -->
+    <section id="step-4" class="hidden glass-card rounded-3xl p-5 sm:p-8 fade-in border border-emerald-500/30">
+      <div class="text-center mb-6">
+        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          ✓ PAGO CONFIRMADO · PASE ACTIVO
+        </span>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-white mt-3">Tu Pase Digital está listo</h2>
+        <p class="text-xs text-slate-400 mt-1">Presenta este QR en puerta. Si sales temporalmente, pide escaneo de salida para reingresar.</p>
+      </div>
+
+      <!-- Tarjeta tipo Ticket VIP -->
+      <div class="rounded-3xl bg-gradient-to-b from-night-850 to-night-950 border border-white/10 p-5 sm:p-6 text-center shadow-2xl mb-6">
+        <div class="bg-white p-4 rounded-2xl inline-block shadow-xl mb-4">
+          <img id="p4-qr-img" src="" alt="Código QR de Entrada" class="w-56 h-56 sm:w-64 sm:h-64 object-contain">
+        </div>
+
+        <h3 id="p4-nombre" class="text-base sm:text-lg font-bold text-white uppercase"></h3>
+        <p id="p4-sub" class="font-mono text-xs text-slate-400 mt-1"></p>
+
+        <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10 text-left">
+          <div class="glass-subtle rounded-xl p-3">
+            <p class="text-[10px] uppercase text-slate-400">Tarifa Pagada</p>
+            <p id="p4-monto" class="font-mono text-sm font-bold text-gold-400 mt-0.5"></p>
+          </div>
+          <div class="glass-subtle rounded-xl p-3">
+            <p class="text-[10px] uppercase text-slate-400">Estado en Local</p>
+            <p id="p4-presencia" class="text-sm font-bold text-emerald-400 mt-0.5"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Acciones: Descargar PNG + Enviar por WhatsApp -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <a id="p4-btn-descargar" href="#" download
+           class="py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-violet-600 hover:bg-violet-500 transition flex items-center justify-center gap-2 shadow-lg shadow-violet-600/25">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+          Descargar QR (PNG)
+        </a>
+        <a id="p4-btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer"
+           class="py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-500 transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25">
+          Enviar a mi WhatsApp
+        </a>
+      </div>
+
+      <div class="text-center mt-5">
+        <button type="button" onclick="resetearFlujo()" class="text-xs text-slate-400 hover:text-white underline">
+          Registrar otro asistente
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- MODO 2: CONSULTAR ESTADO / RECUPERAR QR                            -->
+  <!-- ================================================================== -->
+  <div id="panel-consulta" class="hidden glass-card rounded-3xl p-5 sm:p-8 fade-in">
+    <h2 class="text-lg sm:text-xl font-bold text-white mb-1">Consultar mi Entrada</h2>
+    <p class="text-xs text-slate-400 mb-5">Si ya pagaste en preventa o en puerta, ingresa tu DNI y tu Código de Alumno (o tu Celular / Primer Apellido) para ver y descargar tu QR.</p>
+
+    <form id="form-consulta" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label for="c-dni" class="block text-xs font-semibold text-slate-300 mb-1.5">DNI (8 dígitos)</label>
+        <input id="c-dni" type="text" inputmode="numeric" maxlength="8" required placeholder="Ej: 71234561"
+               class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono">
+      </div>
+      <div>
+        <label for="c-clave" class="block text-xs font-semibold text-slate-300 mb-1.5">Código de Alumno, Celular o Apellido</label>
+        <input id="c-clave" type="text" maxlength="30" required placeholder="Ej: 20210001, 987654321 o QUISPE"
+               class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono uppercase">
+      </div>
+      <div id="consulta-error" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-200"></div>
+      <button type="submit"
+              class="w-full py-3.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500 transition">
+        Buscar mi Pase
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let currentTokenUuid = localStorage.getItem('fiesta_ticket_uuid') || null;
+  let pollInterval = null;
+  let debounceTimer = null;
+
+  function switchMode(mode) {
+    const isReg = mode === 'registro';
+    document.getElementById('panel-registro').classList.toggle('hidden', !isReg);
+    document.getElementById('panel-consulta').classList.toggle('hidden', isReg);
+    document.getElementById('tab-registro').className = isReg
+      ? 'flex-1 py-2.5 text-sm font-semibold rounded-xl transition bg-violet-600 text-white shadow-lg shadow-violet-600/25'
+      : 'flex-1 py-2.5 text-sm font-semibold rounded-xl transition text-slate-400 hover:text-white';
+    document.getElementById('tab-consulta').className = !isReg
+      ? 'flex-1 py-2.5 text-sm font-semibold rounded-xl transition bg-violet-600 text-white shadow-lg shadow-violet-600/25'
+      : 'flex-1 py-2.5 text-sm font-semibold rounded-xl transition text-slate-400 hover:text-white';
+  }
+
+  function setStepper(stepNum) {
+    const bar = document.getElementById('stepper-bar');
+    bar.style.width = `${stepNum * 25}%`;
+
+    document.querySelectorAll('.step-item').forEach(item => {
+      const s = Number(item.dataset.step);
+      const dot = item.querySelector('.step-dot');
+      const lbl = item.querySelector('span');
+      if (s < stepNum) {
+        dot.className = 'step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-emerald-500 border-emerald-400 text-night-950';
+        dot.textContent = '✓';
+        lbl.className = 'text-[11px] sm:text-xs font-medium mt-1.5 text-emerald-300';
+      } else if (s === stepNum) {
+        dot.className = 'step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-violet-600 border-violet-400 text-white shadow-lg shadow-violet-500/30';
+        dot.textContent = String(s);
+        lbl.className = 'text-[11px] sm:text-xs font-medium mt-1.5 text-white';
+      } else {
+        dot.className = 'step-dot w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold border-2 transition-all bg-night-950 border-white/15 text-slate-500';
+        dot.textContent = String(s);
+        lbl.className = 'text-[11px] sm:text-xs font-medium mt-1.5 text-slate-500';
+      }
+    });
+
+    document.getElementById('step-1').classList.toggle('hidden', stepNum !== 1);
+    document.getElementById('step-2').classList.toggle('hidden', stepNum !== 2);
+    document.getElementById('step-4').classList.toggle('hidden', stepNum < 4);
+  }
+
+  // Consulta automática de tarifa al escribir DNI o Código
+  async function verificarTarifa() {
+    const dni = document.getElementById('inp-dni').value.replace(/\D/g, '');
+    const codigo = document.getElementById('inp-codigo').value.trim();
+    if (dni.length < 8 && codigo.length < 3) {
+      document.getElementById('tarifa-monto').textContent = 'S/ --';
+      document.getElementById('tarifa-etiqueta').textContent = 'Ingresa tu DNI o Código para verificar';
+      return;
+    }
+    try {
+      const res = await fetch("{% url 'acceso:api_verificar_padron' %}", {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify({ dni, codigo_alumno: codigo }),
+      });
+      const data = await res.json();
+      if (data.ok && data.consultado) {
+        document.getElementById('tarifa-monto').textContent = `S/ ${data.monto}`;
+        document.getElementById('tarifa-etiqueta').textContent = data.etiqueta;
+        const box = document.getElementById('tarifa-preview');
+        if (data.es_matriculado) {
+          box.className = 'rounded-2xl p-4 mb-6 border border-gold-400/40 bg-amber-500/10 flex items-center justify-between gap-4 transition-all';
+        } else {
+          box.className = 'rounded-2xl p-4 mb-6 border border-emerald-500/35 bg-emerald-500/10 flex items-center justify-between gap-4 transition-all';
+        }
+      }
+    } catch (_) {}
+  }
+
+  ['inp-dni', 'inp-codigo'].forEach(id => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(verificarTarifa, 350);
+    });
+  });
+
+  // Renderizar ticket según su estado actual
+  function renderTicketState(ticket) {
+    switchMode('registro');
+    currentTokenUuid = ticket.token_uuid;
+    localStorage.setItem('fiesta_ticket_uuid', currentTokenUuid);
+
+    if (ticket.estado_pago === 'PENDIENTE_PAGO') {
+      document.getElementById('p2-monto').textContent = `S/ ${ticket.monto}`;
+      document.getElementById('p2-nombre').textContent = ticket.apellidos_nombres;
+      document.getElementById('p2-dni-tipo').textContent = `${ticket.dni} · ${ticket.tarifa_etiqueta}`;
+      document.getElementById('p2-metodo').textContent = ticket.metodo_pago_display;
+      setStepper(2);
+      iniciarPolling(ticket.token_uuid);
+    } else if (ticket.estado_pago === 'PAGADO') {
+      detenerPolling();
+      setStepper(3);
+      setTimeout(() => {
+        document.getElementById('p4-qr-img').src = ticket.qr_base64;
+        document.getElementById('p4-nombre').textContent = ticket.apellidos_nombres;
+        document.getElementById('p4-sub').textContent = `DNI ${ticket.dni}${ticket.codigo_alumno ? ' · CÓD ' + ticket.codigo_alumno : ''}`;
+        document.getElementById('p4-monto').textContent = `S/ ${ticket.monto} (${ticket.es_matriculado ? 'Matriculado' : 'Externo'})`;
+        document.getElementById('p4-presencia').textContent = ticket.estado_asistencia_display;
+        document.getElementById('p4-btn-descargar').href = ticket.qr_download_url;
+        const waBtn = document.getElementById('p4-btn-whatsapp');
+        if (ticket.whatsapp_url) {
+          waBtn.href = ticket.whatsapp_url;
+          waBtn.classList.remove('hidden');
+        } else {
+          waBtn.classList.add('hidden');
+        }
+        setStepper(4);
+      }, 320);
+    } else if (ticket.estado_pago === 'ANULADO') {
+      detenerPolling();
+      localStorage.removeItem('fiesta_ticket_uuid');
+      showToast('Esta entrada fue anulada por administración.', 'error');
+      setStepper(1);
+    }
+  }
+
+  function iniciarPolling(tokenUuid) {
+    detenerPolling();
+    pollInterval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/ticket/${tokenUuid}/estado/`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.ok && data.ticket.estado_pago !== 'PENDIENTE_PAGO') {
+          if (data.ticket.estado_pago === 'PAGADO') {
+            showToast('¡Pago confirmado! Tu Pase Digital QR ha sido generado.', 'success');
+          }
+          renderTicketState(data.ticket);
+        }
+      } catch (_) {}
+    }, 3500);
+  }
+
+  function detenerPolling() {
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      pollInterval = null;
+    }
+  }
+
+  function resetearFlujo() {
+    detenerPolling();
+    currentTokenUuid = null;
+    localStorage.removeItem('fiesta_ticket_uuid');
+    document.getElementById('form-registro').reset();
+    document.getElementById('tarifa-monto').textContent = 'S/ --';
+    document.getElementById('tarifa-etiqueta').textContent = 'Ingresa tu DNI o Código para verificar';
+    setStepper(1);
+  }
+
+  function copiarNumero() {
+    navigator.clipboard?.writeText('{{ YAPE_PLIN_NUMERO }}'.replace(/\s+/g, ''));
+    showToast('Número copiado al portapapeles.', 'success');
+  }
+
+  // Envío del Paso 1
+  document.getElementById('form-registro').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    document.querySelectorAll('.field-error').forEach(el => { el.classList.add('hidden'); el.textContent = ''; });
+    const errGlobal = document.getElementById('registro-error-global');
+    errGlobal.classList.add('hidden');
+
+    const btn = document.getElementById('btn-enviar-registro');
+    btn.disabled = true;
+    btn.classList.add('opacity-60');
+
+    const payload = {
+      dni: document.getElementById('inp-dni').value,
+      codigo_alumno: document.getElementById('inp-codigo').value,
+      apellidos_nombres: document.getElementById('inp-nombre').value,
+      celular: document.getElementById('inp-celular').value,
+      metodo_pago: document.getElementById('inp-metodo').value,
+    };
+
+    try {
+      const res = await fetch("{% url 'acceso:api_crear_registro' %}", {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        showToast('Registro enviado. Acércate a caja o paga por Yape/Plin.', 'info');
+        renderTicketState(data.ticket);
+      } else {
+        if (data.errores) {
+          Object.entries(data.errores).forEach(([field, msgs]) => {
+            const p = document.querySelector(`.field-error[data-for="${field}"]`);
+            if (p) {
+              p.textContent = msgs[0];
+              p.classList.remove('hidden');
+            }
+          });
+        }
+        if (data.mensaje) {
+          errGlobal.textContent = data.mensaje;
+          errGlobal.classList.remove('hidden');
+        }
+      }
+    } catch (_) {
+      errGlobal.textContent = 'Error de conexión con el servidor. Intenta nuevamente.';
+      errGlobal.classList.remove('hidden');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('opacity-60');
+    }
+  });
+
+  // Consulta de pase existente
+  document.getElementById('form-consulta').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById('consulta-error');
+    errBox.classList.add('hidden');
+
+    const payload = {
+      dni: document.getElementById('c-dni').value,
+      codigo_o_celular: document.getElementById('c-clave').value,
+    };
+
+    try {
+      const res = await fetch("{% url 'acceso:api_consultar_ticket' %}", {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        renderTicketState(data.ticket);
+      } else {
+        errBox.textContent = data.mensaje || 'Verifica los datos ingresados.';
+        errBox.classList.remove('hidden');
+      }
+    } catch (_) {
+      errBox.textContent = 'Error de conexión. Intenta nuevamente.';
+      errBox.classList.remove('hidden');
+    }
+  });
+
+  // Restaurar sesión previa si el estudiante recarga la página
+  (async function init() {
+    if (currentTokenUuid) {
+      try {
+        const res = await fetch(`/api/ticket/${currentTokenUuid}/estado/`);
+        if (res.ok) {
+          const data = await res.json();
+          if (data.ok && data.ticket.estado_pago !== 'ANULADO') {
+            renderTicketState(data.ticket);
+            return;
+          }
+        }
+      } catch (_) {}
+      localStorage.removeItem('fiesta_ticket_uuid');
+    }
+    setStepper(1);
+  })();
+</script>
+{% endblock %}

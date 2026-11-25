@@ -1,0 +1,24 @@
+# Motor WhatsApp autoalojado gratis vía WebSockets (WAHA + motor NOWEB/Baileys)
+# Sin navegador, sin Chromium, consumo mínimo de RAM.
+# Uso: docker compose -f docker-compose.whatsapp.yml up -d
+# Luego abre http://localhost:3000/dashboard para vincular tu WhatsApp escaneando el QR 1 sola vez.
+
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: fiesta_whatsapp_waha
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - WHATSAPP_DEFAULT_ENGINE=NOWEB
+      - WAHA_API_KEY=${WHATSAPP_API_KEY:-fiesta_waha_key_2026}
+      - WAHA_DASHBOARD_ENABLED=true
+      - WAHA_DASHBOARD_USERNAME=admin
+      - WAHA_DASHBOARD_PASSWORD=${WHATSAPP_DASHBOARD_PASSWORD:-coord2026*}
+      - WHATSAPP_RESTART_ALL_SESSIONS=true
+    volumes:
+      - waha_sessions:/app/.sessions
+
+volumes:
+  waha_sessions:

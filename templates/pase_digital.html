@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Pase Digital QR — {{ ticket.apellidos_nombres }}{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto fade-in">
+  <div class="glass-card rounded-3xl p-6 sm:p-8 border border-emerald-500/30 text-center">
+    <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+      ✓ PASE DIGITAL ACTIVO
+    </span>
+    <h1 class="text-xl sm:text-2xl font-extrabold text-white mt-3">{{ EVENTO_NOMBRE }}</h1>
+    <p class="text-xs text-slate-400 mt-1">Muestra este QR al staff de puerta para ingresar.</p>
+
+    <div class="bg-white p-4 rounded-2xl inline-block shadow-2xl my-6">
+      <img src="{{ qr_base64 }}" alt="Código QR de Entrada" class="w-60 h-60 object-contain">
+    </div>
+
+    <h2 class="text-base sm:text-lg font-bold text-white uppercase">{{ ticket.apellidos_nombres }}</h2>
+    <p class="font-mono text-xs text-slate-400 mt-1">
+      DNI {{ ticket.dni }}{% if ticket.codigo_alumno %} · CÓD {{ ticket.codigo_alumno }}{% endif %}
+    </p>
+
+    <div class="grid grid-cols-2 gap-3 mt-5 pt-4 border-t border-white/10 text-left">
+      <div class="glass-subtle rounded-xl p-3">
+        <p class="text-[10px] uppercase text-slate-400">Tarifa Pagada</p>
+        <p class="font-mono text-sm font-bold text-gold-400 mt-0.5">S/ {{ ticket.monto|floatformat:2 }}</p>
+      </div>
+      <div class="glass-subtle rounded-xl p-3">
+        <p class="text-[10px] uppercase text-slate-400">Estado Actual</p>
+        <p class="text-sm font-bold text-emerald-400 mt-0.5">{{ ticket.get_estado_asistencia_display }}</p>
+      </div>
+    </div>
+
+    <a href="{% url 'acceso:descargar_qr_png' ticket.token_uuid %}" download
+       class="mt-6 w-full py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-violet-600 hover:bg-violet-500 transition flex items-center justify-center gap-2 shadow-lg shadow-violet-600/25">
+      Descargar QR (PNG)
+    </a>
+  </div>
+</div>
+{% endblock %}

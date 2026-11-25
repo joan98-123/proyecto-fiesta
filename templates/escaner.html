@@ -1,0 +1,265 @@
+{% extends 'base.html' %}
+{% block title %}Escáner QR en Puerta — {{ EVENTO_NOMBRE }}{% endblock %}
+
+{% block extra_head %}
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="max-w-3xl mx-auto space-y-5 fade-in">
+
+  <!-- Encabezado y Aforo -->
+  <div class="flex items-center justify-between gap-3">
+    <div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-white">Escáner QR Anti-Passback</h1>
+      <p class="text-xs text-slate-400">Control de Entrada, Salida Temporal y Reingreso</p>
+    </div>
+    <div class="glass-card rounded-2xl px-4 py-2 text-right">
+      <p class="text-[10px] uppercase tracking-wider text-emerald-400 font-semibold">Dentro Ahora</p>
+      <p id="scanner-aforo" class="font-mono text-xl font-extrabold text-white">{{ aforo_actual }}</p>
+    </div>
+  </div>
+
+  <!-- SELECTOR GRANDE DE MODO: [ MODO ENTRADA ] vs [ MODO SALIDA ] -->
+  <div class="grid grid-cols-2 gap-3">
+    <button id="btn-modo-entrada" type="button" onclick="seleccionarModo('ENTRADA')"
+            class="py-4 px-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide border-2 transition-all bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-lg shadow-emerald-500/20">
+      🟢 MODO ENTRADA
+      <span class="block text-[11px] font-normal opacity-80 mt-0.5">Ingreso / Reingreso</span>
+    </button>
+    <button id="btn-modo-salida" type="button" onclick="seleccionarModo('SALIDA')"
+            class="py-4 px-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide border-2 transition-all bg-night-900/70 border-white/10 text-slate-400 hover:text-white">
+      🟠 MODO SALIDA
+      <span class="block text-[11px] font-normal opacity-80 mt-0.5">Reactivar QR para reingreso</span>
+    </button>
+  </div>
+
+  <!-- BANNER DE RESULTADO DE ESCANEO (ALTO CONTRASTE PARA PUERTA) -->
+  <div id="resultado-banner" class="hidden rounded-3xl p-5 sm:p-6 border-2 transition-all fade-in">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p id="res-titulo" class="text-lg sm:text-xl font-extrabold tracking-tight"></p>
+        <p id="res-detalle" class="text-xs sm:text-sm opacity-90 mt-1"></p>
+      </div>
+      <span id="res-icono" class="text-3xl"></span>
+    </div>
+    <div id="res-asistente" class="hidden mt-4 pt-3 border-t border-white/15 grid grid-cols-2 gap-2 text-xs">
+      <div><span class="opacity-70">Asistente:</span> <strong id="res-nombre" class="block text-sm"></strong></div>
+      <div><span class="opacity-70">DNI / Tarifa:</span> <strong id="res-dni" class="block font-mono text-sm"></strong></div>
+    </div>
+  </div>
+
+  <!-- VISOR DE CÁMARA HTML5-QRCODE -->
+  <div class="glass-card rounded-3xl p-4 sm:p-6">
+    <div id="qr-reader" class="w-full rounded-2xl overflow-hidden bg-black/60 min-h-[260px]"></div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 mt-4">
+      <button id="btn-toggle-cam" type="button" onclick="toggleCamara()"
+              class="px-4 py-2.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white transition">
+        Iniciar Cámara
+      </button>
+      <p id="cam-status" class="text-xs text-slate-400">Listo para escanear códigos QR</p>
+    </div>
+
+    <!-- Fallback manual (útil si el celular tiene cámara bloqueada o con lector USB) -->
+    <form id="form-manual" class="mt-4 pt-4 border-t border-white/10 flex gap-2">
+      {% csrf_token %}
+      <input id="inp-manual-qr" type="text" placeholder="Pegar token QR o usar lector pistola USB..."
+             class="input-dark flex-1 rounded-xl px-3.5 py-2.5 text-xs font-mono">
+      <button type="submit" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 text-white border border-white/10">
+        Validar
+      </button>
+    </form>
+  </div>
+
+  <!-- HISTORIAL RECIENTE EN PUERTA -->
+  <div class="glass-card rounded-3xl p-5">
+    <h2 class="text-sm font-bold text-white mb-3">Últimos Movimientos en Puerta</h2>
+    <div id="feed-recientes" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+      {% for log in recientes %}
+        <div class="flex items-center justify-between text-xs p-2.5 rounded-xl bg-night-950/60 border border-white/5">
+          <div>
+            <span class="font-bold text-white">{{ log.ticket.apellidos_nombres }}</span>
+            <span class="text-slate-500 font-mono ml-1.5">({{ log.ticket.dni }})</span>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold
+              {% if log.tipo_evento == 'ENTRADA' or log.tipo_evento == 'REINGRESO' %}bg-emerald-500/20 text-emerald-300
+              {% elif log.tipo_evento == 'SALIDA' %}bg-amber-500/20 text-amber-300
+              {% else %}bg-rose-500/20 text-rose-300{% endif %}">
+              {{ log.get_tipo_evento_display }}
+            </span>
+            <span class="text-[10px] text-slate-500 ml-1.5 font-mono">{{ log.fecha_hora|date:"H:i:s" }}</span>
+          </div>
+        </div>
+      {% empty %}
+        <p class="text-xs text-slate-500 text-center py-3">Aún no se registran escaneos.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let modoActual = 'ENTRADA';
+  let html5QrCode = null;
+  let camaraActiva = false;
+  let ultimoCodigo = '';
+  let ultimoTimestamp = 0;
+
+  function seleccionarModo(modo) {
+    modoActual = modo;
+    const btnIn = document.getElementById('btn-modo-entrada');
+    const btnOut = document.getElementById('btn-modo-salida');
+    if (modo === 'ENTRADA') {
+      btnIn.className = 'py-4 px-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide border-2 transition-all bg-emerald-500/20 border-emerald-400 text-emerald-200 shadow-lg shadow-emerald-500/20';
+      btnOut.className = 'py-4 px-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide border-2 transition-all bg-night-900/70 border-white/10 text-slate-400 hover:text-white';
+    } else {
+      btnOut.className = 'py-4 px-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide border-2 transition-all bg-amber-500/20 border-amber-400 text-amber-200 shadow-lg shadow-amber-500/20';
+      btnIn.className = 'py-4 px-3 rounded-2xl font-extrabold text-sm sm:text-base tracking-wide border-2 transition-all bg-night-900/70 border-white/10 text-slate-400 hover:text-white';
+    }
+  }
+
+  function beep(freq, duration = 160) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      setTimeout(() => { osc.stop(); ctx.close(); }, duration);
+    } catch (_) {}
+  }
+
+  function mostrarResultado(data) {
+    const banner = document.getElementById('resultado-banner');
+    const estilos = {
+      PERMITIDO: 'bg-emerald-950/90 border-emerald-400 text-emerald-100',
+      SALIDA: 'bg-amber-950/90 border-amber-400 text-amber-100',
+      ADVERTENCIA: 'bg-amber-950/90 border-amber-500 text-amber-100',
+      DENEGADO: 'bg-rose-950/90 border-rose-500 text-rose-100',
+      ERROR: 'bg-rose-950/90 border-rose-500 text-rose-100',
+    };
+    const iconos = { PERMITIDO: '✅', SALIDA: '🔄', ADVERTENCIA: '⚠️', DENEGADO: '⛔', ERROR: '❌' };
+
+    banner.className = `rounded-3xl p-5 sm:p-6 border-2 transition-all fade-in ${estilos[data.estado_ui] || estilos.DENEGADO}`;
+    document.getElementById('res-titulo').textContent = data.titulo || 'Resultado';
+    document.getElementById('res-detalle').textContent = data.detalle || '';
+    document.getElementById('res-icono').textContent = iconos[data.estado_ui] || 'ℹ️';
+
+    const boxAsis = document.getElementById('res-asistente');
+    if (data.asistente) {
+      document.getElementById('res-nombre').textContent = data.asistente.apellidos_nombres;
+      document.getElementById('res-dni').textContent = `${data.asistente.dni} · ${data.asistente.tarifa}`;
+      boxAsis.classList.remove('hidden');
+    } else {
+      boxAsis.classList.add('hidden');
+    }
+
+    if (typeof data.aforo_actual === 'number') {
+      document.getElementById('scanner-aforo').textContent = data.aforo_actual;
+    }
+
+    // Feedback auditivo y háptico
+    if (data.estado_ui === 'PERMITIDO') {
+      beep(880, 140);
+      navigator.vibrate?.(100);
+    } else if (data.estado_ui === 'SALIDA') {
+      beep(620, 180);
+      navigator.vibrate?.([80, 50, 80]);
+    } else {
+      beep(240, 320);
+      navigator.vibrate?.([200, 80, 200]);
+    }
+
+    // Agregar al feed en vivo
+    if (data.asistente) {
+      const feed = document.getElementById('feed-recientes');
+      const now = new Date().toTimeString().slice(0, 8);
+      const pillColor = data.estado_ui === 'PERMITIDO'
+        ? 'bg-emerald-500/20 text-emerald-300'
+        : data.estado_ui === 'SALIDA'
+          ? 'bg-amber-500/20 text-amber-300'
+          : 'bg-rose-500/20 text-rose-300';
+      const item = document.createElement('div');
+      item.className = 'flex items-center justify-between text-xs p-2.5 rounded-xl bg-night-950/60 border border-white/10 fade-in';
+      item.innerHTML = `
+        <div>
+          <span class="font-bold text-white">${escapeHtml(data.asistente.apellidos_nombres)}</span>
+          <span class="text-slate-500 font-mono ml-1.5">(${escapeHtml(data.asistente.dni)})</span>
+        </div>
+        <div class="text-right shrink-0">
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold ${pillColor}">${escapeHtml(data.estado_ui)}</span>
+          <span class="text-[10px] text-slate-500 ml-1.5 font-mono">${now}</span>
+        </div>`;
+      feed.prepend(item);
+    }
+  }
+
+  async function procesarQr(qrText) {
+    const ahora = Date.now();
+    if (qrText === ultimoCodigo && (ahora - ultimoTimestamp) < 2500) return;
+    ultimoCodigo = qrText;
+    ultimoTimestamp = ahora;
+
+    try {
+      const res = await fetch("{% url 'acceso:api_procesar_escaneo' %}", {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCsrfToken(),
+        },
+        body: JSON.stringify({ qr_data: qrText, modo: modoActual }),
+      });
+      const data = await res.json();
+      mostrarResultado(data);
+    } catch (_) {
+      showToast('Error de red al validar el QR.', 'error');
+    }
+  }
+
+  async function toggleCamara() {
+    const btn = document.getElementById('btn-toggle-cam');
+    const status = document.getElementById('cam-status');
+
+    if (camaraActiva && html5QrCode) {
+      await html5QrCode.stop();
+      camaraActiva = false;
+      btn.textContent = 'Iniciar Cámara';
+      status.textContent = 'Cámara detenida';
+      return;
+    }
+
+    try {
+      html5QrCode = new Html5Qrcode('qr-reader');
+      await html5QrCode.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 240 } },
+        (decodedText) => procesarQr(decodedText),
+        () => {}
+      );
+      camaraActiva = true;
+      btn.textContent = 'Detener Cámara';
+      status.textContent = 'Escaneando en vivo... apunta al código QR';
+    } catch (err) {
+      status.textContent = 'No se pudo abrir la cámara (requiere HTTPS o localhost). Usa la entrada manual abajo.';
+      showToast('Permiso de cámara denegado o requiere HTTPS en red local.', 'warning');
+    }
+  }
+
+  document.getElementById('form-manual').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = document.getElementById('inp-manual-qr');
+    const val = inp.value.trim();
+    if (!val) return;
+    ultimoCodigo = '';
+    procesarQr(val);
+    inp.value = '';
+    inp.focus();
+  });
+</script>
+{% endblock %}
