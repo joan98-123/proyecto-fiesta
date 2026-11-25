@@ -83,40 +83,40 @@
         {% csrf_token %}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label for="inp-dni" class="block text-xs font-semibold text-slate-300 mb-1.5">DNI (8 dígitos exactos) *</label>
+            <label for="inp-dni" class="block text-sm font-semibold text-slate-200 mb-1.5">DNI (8 dígitos exactos) *</label>
             <input id="inp-dni" name="dni" type="text" inputmode="numeric" maxlength="8" required
                    placeholder="Ej: 71234561"
-                   class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono tracking-wider">
+                   class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono tracking-wider">
             <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="dni"></p>
           </div>
           <div>
-            <label for="inp-codigo" class="block text-xs font-semibold text-slate-300 mb-1.5">Código de Alumno <span class="text-slate-500 font-normal">(si eres matriculado)</span></label>
-            <input id="inp-codigo" name="codigo_alumno" type="text" maxlength="30"
-                   placeholder="Ej: 20210001"
-                   class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono uppercase">
+            <label for="inp-codigo" class="block text-sm font-semibold text-slate-200 mb-1.5">Código de Alumno (10 dígitos) <span class="text-slate-400 font-normal text-xs">(si eres matriculado)</span></label>
+            <input id="inp-codigo" name="codigo_alumno" type="text" inputmode="numeric" maxlength="10" pattern="\d{10}"
+                   placeholder="Ej: 2026100079"
+                   class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono tracking-wider">
             <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="codigo_alumno"></p>
           </div>
         </div>
 
         <div>
-          <label for="inp-nombre" class="block text-xs font-semibold text-slate-300 mb-1.5">Apellidos y Nombres Completos *</label>
+          <label for="inp-nombre" class="block text-sm font-semibold text-slate-200 mb-1.5">Apellidos y Nombres Completos *</label>
           <input id="inp-nombre" name="apellidos_nombres" type="text" maxlength="200" required
                  placeholder="Ej: QUISPE MAMANI, CARLOS ALBERTO"
-                 class="input-dark w-full rounded-xl px-4 py-3 text-sm uppercase">
+                 class="input-dark w-full rounded-xl px-4 py-3.5 text-base uppercase">
           <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="apellidos_nombres"></p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label for="inp-celular" class="block text-xs font-semibold text-slate-300 mb-1.5">Celular / WhatsApp (9 dígitos) *</label>
+            <label for="inp-celular" class="block text-sm font-semibold text-slate-200 mb-1.5">Celular / WhatsApp (9 dígitos) *</label>
             <input id="inp-celular" name="celular" type="tel" inputmode="numeric" maxlength="9" required
                    placeholder="Ej: 987654321"
-                   class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono tracking-wider">
+                   class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono tracking-wider">
             <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="celular"></p>
           </div>
           <div>
-            <label for="inp-metodo" class="block text-xs font-semibold text-slate-300 mb-1.5">Método de Pago en Puerta *</label>
-            <select id="inp-metodo" name="metodo_pago" class="input-dark w-full rounded-xl px-4 py-3 text-sm">
+            <label for="inp-metodo" class="block text-sm font-semibold text-slate-200 mb-1.5">Método de Pago en Puerta *</label>
+            <select id="inp-metodo" name="metodo_pago" class="input-dark w-full rounded-xl px-4 py-3.5 text-base">
               <option value="YAPE">Yape</option>
               <option value="PLIN">Plin</option>
               <option value="EFECTIVO">Efectivo en Caja</option>
@@ -263,14 +263,14 @@
     <form id="form-consulta" class="space-y-4">
       {% csrf_token %}
       <div>
-        <label for="c-dni" class="block text-xs font-semibold text-slate-300 mb-1.5">DNI (8 dígitos)</label>
+        <label for="c-dni" class="block text-sm font-semibold text-slate-200 mb-1.5">DNI (8 dígitos)</label>
         <input id="c-dni" type="text" inputmode="numeric" maxlength="8" required placeholder="Ej: 71234561"
-               class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono">
+               class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono">
       </div>
       <div>
-        <label for="c-clave" class="block text-xs font-semibold text-slate-300 mb-1.5">Código de Alumno, Celular o Apellido</label>
-        <input id="c-clave" type="text" maxlength="30" required placeholder="Ej: 20210001, 987654321 o QUISPE"
-               class="input-dark w-full rounded-xl px-4 py-3 text-sm font-mono uppercase">
+        <label for="c-clave" class="block text-sm font-semibold text-slate-200 mb-1.5">Código de Alumno (10 dígitos), Celular o Apellido</label>
+        <input id="c-clave" type="text" maxlength="30" required placeholder="Ej: 2026100079, 987654321 o QUISPE"
+               class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono uppercase">
       </div>
       <div id="consulta-error" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-200"></div>
       <button type="submit"

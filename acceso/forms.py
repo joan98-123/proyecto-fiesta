@@ -19,7 +19,7 @@ class RegistroTicketForm(forms.Form):
         },
     )
     codigo_alumno = forms.CharField(
-        max_length=30,
+        max_length=10,
         required=False,
     )
     dni = forms.CharField(
@@ -52,8 +52,8 @@ class RegistroTicketForm(forms.Form):
 
     def clean_codigo_alumno(self):
         val = normalizar_codigo(self.cleaned_data.get('codigo_alumno', ''))
-        if val and not re.match(r'^[A-Z0-9\-_]{3,30}$', val):
-            raise forms.ValidationError('Código de alumno con formato inválido.')
+        if val and not re.match(r'^\d{10}$', val):
+            raise forms.ValidationError('El Código de Alumno debe tener exactamente 10 dígitos numéricos.')
         return val
 
     def clean_dni(self):

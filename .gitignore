@@ -11,4 +11,10 @@ media/
 *.log
 whatsapp_bot/node_modules/
 whatsapp_bot/auth_info/
+whatsapp_bot/cloudflared.exe
 registro_pagos_preventa.csv
+.vercel/
+.env.local
+
+.vercel
+.env*

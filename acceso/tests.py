@@ -21,7 +21,7 @@ class FiestaControlAccesoTests(TestCase):
         self.client = Client()
         self.staff = User.objects.create_user(username='staff1', password='PasswordSeguro123!')
         self.matriculado = PadronMatriculado.objects.create(
-            codigo_alumno='20210001',
+            codigo_alumno='2026100001',
             dni='71234561',
             apellidos_nombres='QUISPE MAMANI, CARLOS ALBERTO',
             carrera='Ingeniería de Sistemas',
@@ -33,7 +33,7 @@ class FiestaControlAccesoTests(TestCase):
             reverse('acceso:api_crear_registro'),
             data=json.dumps({
                 'dni': '71234561',
-                'codigo_alumno': '20210001',
+                'codigo_alumno': '2026100001',
                 'apellidos_nombres': 'Quispe Mamani Carlos',
                 'celular': '987654321',
                 'metodo_pago': 'YAPE',
@@ -67,7 +67,7 @@ class FiestaControlAccesoTests(TestCase):
     def test_dni_duplicado_activo_rechazado(self):
         payload = {
             'dni': '71234561',
-            'codigo_alumno': '20210001',
+            'codigo_alumno': '2026100001',
             'apellidos_nombres': 'Carlos Quispe',
             'celular': '987654321',
             'metodo_pago': 'YAPE',
@@ -83,7 +83,7 @@ class FiestaControlAccesoTests(TestCase):
             reverse('acceso:api_crear_registro'),
             json.dumps({
                 'dni': '71234561',
-                'codigo_alumno': '20210001',
+                'codigo_alumno': '2026100001',
                 'apellidos_nombres': 'Carlos Quispe',
                 'celular': '987654321',
                 'metodo_pago': 'YAPE',
