@@ -5,6 +5,7 @@ Endurecido bajo buenas prácticas OWASP y SQLite en modo WAL.
 """
 import os
 from pathlib import Path
+import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -23,11 +24,15 @@ if not SECRET_KEY:
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
 
-_raw_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1')
+_raw_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,.vercel.app')
 ALLOWED_HOSTS = [h.strip() for h in _raw_hosts.split(',') if h.strip()]
+if os.environ.get('VERCEL') and '.vercel.app' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('.vercel.app')
 
 _raw_csrf_origins = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '')
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in _raw_csrf_origins.split(',') if o.strip()]
+if os.environ.get('VERCEL') and 'https://*.vercel.app' not in CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS.append('https://*.vercel.app')
 
 # Clave HMAC dedicada para firmar tokens QR (separada de SECRET_KEY si se define)
 QR_SIGNING_KEY = os.environ.get('QR_SIGNING_KEY') or f'qr-hmac::{SECRET_KEY}'
@@ -89,17 +94,27 @@ WSGI_APPLICATION = 'fiesta_core.wsgi.application'
 ASGI_APPLICATION = 'fiesta_core.asgi.application'
 
 # ==============================================================================
-# BASE DE DATOS: SQLite con alta concurrencia (WAL activado vía señal en apps.py)
+# BASE DE DATOS: Postgres en la nube (DATABASE_URL) o SQLite WAL en local
 # ==============================================================================
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-        'OPTIONS': {
-            'timeout': 20,  # Espera hasta 20s ante contención de escritura
-        },
+_database_url = os.environ.get('DATABASE_URL', '').strip() or os.environ.get('POSTGRES_URL', '').strip()
+if _database_url:
+    DATABASES = {
+        'default': dj_database_url.parse(
+            _database_url,
+            conn_max_age=0,
+            ssl_require=True,
+        )
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+            'OPTIONS': {
+                'timeout': 20,  # Espera hasta 20s ante contención de escritura
+            },
+        }
+    }
 
 # ==============================================================================
 # CACHÉ (Para control de fuerza bruta en /login/)

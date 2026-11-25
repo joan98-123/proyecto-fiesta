@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "fiesta_core/wsgi.py": {
+      "maxDuration": 60
+    }
+  }
+}
