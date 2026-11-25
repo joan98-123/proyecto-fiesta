@@ -10,8 +10,8 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Cargar variables de entorno desde .env si existe
-load_dotenv(BASE_DIR / '.env', override=True)
+# Cargar variables de entorno desde .env si existe (sin sobrescribir variables reales del servidor)
+load_dotenv(BASE_DIR / '.env', override=False)
 
 # ==============================================================================
 # SEGURIDAD Y SECRETOS (Sin credenciales quemadas en código)
