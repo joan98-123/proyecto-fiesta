@@ -38,7 +38,7 @@ if os.environ.get('VERCEL') and 'https://*.vercel.app' not in CSRF_TRUSTED_ORIGI
 QR_SIGNING_KEY = os.environ.get('QR_SIGNING_KEY') or f'qr-hmac::{SECRET_KEY}'
 
 # Configuración de datos del evento / pagos (personalizable vía .env)
-EVENTO_NOMBRE = os.environ.get('EVENTO_NOMBRE', 'NOCHE UNIVERSITARIA 2026')
+EVENTO_NOMBRE = os.environ.get('EVENTO_NOMBRE', 'Almuerzo de Confraternidad PAISI')
 EVENTO_SUBTITULO = os.environ.get('EVENTO_SUBTITULO', 'Control de Acceso & Entradas en Puerta')
 YAPE_PLIN_NUMERO = os.environ.get('YAPE_PLIN_NUMERO', '918 622 648')
 YAPE_PLIN_TITULAR = os.environ.get('YAPE_PLIN_TITULAR', 'Brigit Gallardo')

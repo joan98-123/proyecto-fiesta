@@ -51,6 +51,15 @@ def _client_ip(request) -> str:
     return request.META.get('REMOTE_ADDR', '0.0.0.0')
 
 
+def _rate_limit_excedido(key: str, limite: int, ventana_seg: int) -> bool:
+    """Rate limiter ligero por IP para endpoints públicos (OWASP API4)."""
+    actual = cache.get(key, 0)
+    if actual >= limite:
+        return True
+    cache.set(key, actual + 1, timeout=ventana_seg)
+    return False
+
+
 def _parse_json_body(request) -> dict:
     try:
         return json.loads(request.body.decode('utf-8')) if request.body else {}
@@ -212,6 +221,11 @@ def api_consultar_ticket(request):
     Permite al estudiante consultar el estado de su entrada y recuperar su QR
     ingresando DNI + Código de Alumno, Celular o Primer Apellido (útil para preventa sin celular).
     """
+    if _rate_limit_excedido(f'rl_consultar:{_client_ip(request)}', limite=30, ventana_seg=300):
+        return JsonResponse(
+            {'ok': False, 'mensaje': 'Demasiadas consultas seguidas. Espera unos minutos.'},
+            status=429,
+        )
     data = _parse_json_body(request)
     form = ConsultaTicketForm(data)
     if not form.is_valid():

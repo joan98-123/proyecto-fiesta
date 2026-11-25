@@ -391,6 +391,8 @@ def importar_padron_desde_bytes(contenido_bytes: bytes, filename: str) -> dict:
                 raise ValueError('La base de datos SQLite no contiene tablas.')
 
             for tabla in tablas:
+                if not re.match(r'^[A-Za-z0-9_]+$', tabla):
+                    continue
                 cur.execute(f'PRAGMA table_info("{tabla}")')
                 cols = [c[1] for c in cur.fetchall()]
                 idx = _mapear_columnas(cols)
@@ -739,15 +741,21 @@ def exportar_reporte_excel() -> bytes:
     ws2.append(headers_2)
     estilizar_tabla(ws2, 1, len(headers_2))
 
+    def limpiar_celda_excel(val):
+        """Previene Excel/CSV Formula Injection (CWE-1236) en campos de texto."""
+        if isinstance(val, str) and val and val[0] in ('=', '+', '-', '@', '\t', '\r'):
+            return "'" + val
+        return val
+
     tickets = Ticket.objects.select_related('aprobado_por').order_by('-creado_en')
     for i, t in enumerate(tickets, start=2):
         creado_local = timezone.localtime(t.creado_en).strftime('%d/%m/%Y %H:%M:%S')
         pagado_local = timezone.localtime(t.pagado_en).strftime('%d/%m/%Y %H:%M:%S') if t.pagado_en else '-'
         ws2.append([
-            t.dni,
-            t.codigo_alumno or '-',
-            t.apellidos_nombres,
-            t.celular,
+            limpiar_celda_excel(t.dni),
+            limpiar_celda_excel(t.codigo_alumno or '-'),
+            limpiar_celda_excel(t.apellidos_nombres),
+            limpiar_celda_excel(t.celular),
             'Matriculado' if t.es_matriculado else 'Externo',
             float(t.monto),
             t.get_metodo_pago_display(),
@@ -755,7 +763,7 @@ def exportar_reporte_excel() -> bytes:
             t.get_estado_asistencia_display(),
             t.total_ingresos,
             t.total_salidas,
-            t.aprobado_por.username if t.aprobado_por else '-',
+            limpiar_celda_excel(t.aprobado_por.username if t.aprobado_por else '-'),
             creado_local,
             pagado_local,
         ])
