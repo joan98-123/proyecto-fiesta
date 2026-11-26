@@ -586,12 +586,16 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 elif 'EFECT' in m_txt or 'CAJA' in m_txt:
                     metodo = Ticket.MetodoPago.EFECTIVO
 
+            filtro_existente = Q(dni=dni_final)
+            if codigo:
+                filtro_existente |= Q(codigo_alumno__iexact=codigo)
+
             existente = Ticket.objects.filter(
-                dni=dni_final,
                 estado_pago__in=[Ticket.EstadoPago.PENDIENTE_PAGO, Ticket.EstadoPago.PAGADO],
-            ).first()
+            ).filter(filtro_existente).first()
 
             if existente:
+                existente.dni = dni_final
                 existente.apellidos_nombres = nombre_completo[:200]
                 if codigo:
                     existente.codigo_alumno = codigo
