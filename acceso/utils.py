@@ -573,8 +573,10 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 existente.padron_ref = padron_obj
                 existente.monto = monto_final
                 existente.metodo_pago = metodo
-                existente.estado_pago = estado_pago_final
-                if estado_pago_final == Ticket.EstadoPago.PAGADO:
+                # Nunca degradar a PENDIENTE un ticket que ya fue confirmado como PAGADO en puerta
+                if existente.estado_pago != Ticket.EstadoPago.PAGADO:
+                    existente.estado_pago = estado_pago_final
+                if existente.estado_pago == Ticket.EstadoPago.PAGADO:
                     existente.qr_payload = existente.qr_payload or generar_token_qr_firmado(existente.token_uuid)
                     existente.pagado_en = existente.pagado_en or ahora
                     existente.aprobado_por = existente.aprobado_por or operador
@@ -613,6 +615,35 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
         'omitidos': omitidos,
         'detalle_omitidos': detalle_omitidos,
     }
+
+
+def sincronizar_google_sheet_solo_lectura(operador=None, url_override: str = '') -> dict:
+    """
+    Descarga el Google Sheet estrictamente en modo SOLO LECTURA (HTTP GET a /export?format=csv)
+    e importa nuevos pagados/pendientes sin tocar ni modificar jamás el documento original.
+    """
+    import urllib.request
+
+    url = (url_override or getattr(settings, 'GOOGLE_SHEET_CSV_URL', '') or '').strip()
+    if not url:
+        raise ValueError('GOOGLE_SHEET_CSV_URL no está configurada.')
+
+    if not url.startswith('https://docs.google.com/spreadsheets/'):
+        raise ValueError('URL de Google Sheets inválida.')
+
+    req = urllib.request.Request(
+        url,
+        headers={'User-Agent': 'PAISI-Acceso-ReadOnlySync/1.0'},
+        method='GET',
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        ctype = (resp.headers.get('Content-Type') or '').lower()
+        contenido = resp.read()
+
+    if 'text/html' in ctype:
+        raise ValueError('El Google Sheet no está compartido en modo lectura pública ("Cualquier persona con el enlace: Lector").')
+
+    return importar_pagados_desde_bytes(contenido, 'google_sheet_sync.csv', operador=operador)
 
 
 # ==============================================================================

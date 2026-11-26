@@ -42,6 +42,7 @@ EVENTO_NOMBRE = os.environ.get('EVENTO_NOMBRE', 'Almuerzo de Confraternidad PAIS
 EVENTO_SUBTITULO = os.environ.get('EVENTO_SUBTITULO', 'Control de Acceso & Entradas en Puerta')
 YAPE_PLIN_NUMERO = os.environ.get('YAPE_PLIN_NUMERO', '918 622 648')
 YAPE_PLIN_TITULAR = os.environ.get('YAPE_PLIN_TITULAR', 'Brigit Gallardo')
+GOOGLE_SHEET_CSV_URL = os.environ.get('GOOGLE_SHEET_CSV_URL', '').strip()
 
 # Tarifas oficiales (fuente única de verdad en el backend)
 TARIFA_MATRICULADO = '60.00'

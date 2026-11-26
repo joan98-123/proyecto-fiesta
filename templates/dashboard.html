@@ -21,6 +21,10 @@
               class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/10 transition">
         Importar Padrón
       </button>
+      <button id="btn-sync-sheet" type="button" onclick="sincronizarGoogleSheet(false)"
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-teal-200 bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/30 transition">
+        🔄 Sincronizar Google Sheet
+      </button>
       <button type="button" onclick="abrirModalPagados()"
               class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-violet-200 bg-violet-600/30 hover:bg-violet-600/45 border border-violet-400/30 transition">
         Importar Pagados (Excel)
@@ -423,7 +427,38 @@
   document.getElementById('filtro-pago').addEventListener('change', cargarDashboard);
   document.getElementById('filtro-presencia').addEventListener('change', cargarDashboard);
 
+  async function sincronizarGoogleSheet(silencioso = false) {
+    const btn = document.getElementById('btn-sync-sheet');
+    if (btn && !silencioso) {
+      btn.disabled = true;
+      btn.textContent = 'Sincronizando...';
+    }
+    try {
+      const res = await fetch("{% url 'acceso:api_sincronizar_sheet' %}", {
+        method: 'POST',
+        headers: { 'X-CSRFToken': getCsrfToken() },
+      });
+      const data = await res.json();
+      if (data.ok) {
+        if (!silencioso || (data.resumen && data.resumen.creados > 0)) {
+          showToast(data.mensaje, 'success');
+        }
+        cargarDashboard();
+      } else if (!silencioso) {
+        showToast(data.mensaje || 'No se pudo sincronizar.', 'warning');
+      }
+    } catch (_) {
+      if (!silencioso) showToast('Error de red al sincronizar Google Sheet.', 'error');
+    } finally {
+      if (btn && !silencioso) {
+        btn.disabled = false;
+        btn.textContent = '🔄 Sincronizar Google Sheet';
+      }
+    }
+  }
+
   cargarDashboard();
   setInterval(cargarDashboard, 5000);
+  setInterval(() => sincronizarGoogleSheet(true), 60000);
 </script>
 {% endblock %}

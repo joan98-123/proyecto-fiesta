@@ -33,6 +33,7 @@ from .utils import (
     normalizar_celular,
     normalizar_codigo,
     normalizar_dni,
+    sincronizar_google_sheet_solo_lectura,
     verificar_token_qr_firmado,
 )
 
@@ -247,6 +248,23 @@ def api_consultar_ticket(request):
         .filter(filtro_verificacion)
         .first()
     )
+
+    # Si aún no está en BD y hay Google Sheet configurado, sincronizar en solo lectura (máx 1 vez cada 30s)
+    if not ticket and getattr(settings, 'GOOGLE_SHEET_CSV_URL', ''):
+        if not cache.get('gsheet_autosync_lock'):
+            cache.set('gsheet_autosync_lock', True, timeout=30)
+            try:
+                sincronizar_google_sheet_solo_lectura(operador=None)
+                ticket = (
+                    Ticket.objects.filter(
+                        dni=dni,
+                        estado_pago__in=[Ticket.EstadoPago.PENDIENTE_PAGO, Ticket.EstadoPago.PAGADO],
+                    )
+                    .filter(filtro_verificacion)
+                    .first()
+                )
+            except Exception:
+                pass
 
     if not ticket:
         return JsonResponse(
@@ -743,6 +761,27 @@ def importar_pagados_view(request):
         'mensaje': (
             f"Pagados cargados con QR: {res['creados']} nuevos, "
             f"{res['actualizados']} actualizados, {res['omitidos']} omitidos."
+        ),
+        'resumen': res,
+    })
+
+
+@login_required
+@require_POST
+def api_sincronizar_sheet(request):
+    """Sincroniza en modo estrictamente SOLO LECTURA el Google Sheet configurado."""
+    try:
+        res = sincronizar_google_sheet_solo_lectura(operador=request.user)
+    except ValueError as exc:
+        return JsonResponse({'ok': False, 'mensaje': str(exc)}, status=400)
+    except Exception:
+        return JsonResponse({'ok': False, 'mensaje': 'No se pudo conectar al Google Sheet. Intenta nuevamente.'}, status=502)
+
+    return JsonResponse({
+        'ok': True,
+        'mensaje': (
+            f"Google Sheet sincronizado (solo lectura): {res['creados']} nuevos, "
+            f"{res['actualizados']} actualizados, {res['pendientes_parciales']} pendientes, {res['omitidos']} omitidos."
         ),
         'resumen': res,
     })

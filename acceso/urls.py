@@ -29,5 +29,6 @@ urlpatterns = [
 
     path('panel/importar-padron/', views.importar_padron_view, name='importar_padron'),
     path('panel/importar-pagados/', views.importar_pagados_view, name='importar_pagados'),
+    path('panel/api/sincronizar-sheet/', views.api_sincronizar_sheet, name='api_sincronizar_sheet'),
     path('panel/exportar-excel/', views.exportar_reporte_view, name='exportar_excel'),
 ]
