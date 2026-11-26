@@ -23,7 +23,6 @@ urlpatterns = [
     path('panel/api/confirmar-pago/<int:ticket_id>/', views.api_confirmar_pago, name='api_confirmar_pago'),
     path('panel/api/anular/<int:ticket_id>/', views.api_anular_ticket, name='api_anular_ticket'),
     path('panel/api/ticket/<int:ticket_id>/qr/', views.api_ver_qr_admin, name='api_ver_qr_admin'),
-    path('panel/api/ticket/<int:ticket_id>/enviar-whatsapp/', views.api_reenviar_whatsapp_admin, name='api_reenviar_whatsapp_admin'),
 
     path('panel/escaner/', views.escaner_view, name='escaner'),
     path('panel/api/escaner/procesar/', views.api_procesar_escaneo, name='api_procesar_escaneo'),

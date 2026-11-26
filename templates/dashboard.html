@@ -129,14 +129,9 @@
     <div class="bg-white p-3 rounded-2xl inline-block mb-4">
       <img id="mqr-img" src="" alt="QR" class="w-52 h-52">
     </div>
-    <div class="grid grid-cols-2 gap-2.5">
-      <a id="mqr-download" href="#" download class="py-2.5 rounded-xl text-xs font-bold bg-violet-600 hover:bg-violet-500 text-white">Descargar PNG</a>
-      <a id="mqr-wa" href="#" target="_blank" rel="noopener noreferrer" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white">WhatsApp (1 clic)</a>
+    <div>
+      <a id="mqr-download" href="#" download class="block w-full py-3 rounded-xl text-sm font-bold bg-violet-600 hover:bg-violet-500 text-white">Descargar QR (PNG)</a>
     </div>
-    <button id="mqr-bot-btn" type="button" onclick="reenviarWhatsappBot()"
-            class="hidden mt-2.5 w-full py-2.5 rounded-xl text-xs font-bold bg-teal-500/20 hover:bg-teal-500/30 text-teal-200 border border-teal-500/30 transition">
-      ⚡ Enviar Imagen QR Automático (WAHA / Evolution)
-    </button>
   </div>
 </div>
 
@@ -283,7 +278,7 @@
         <tr class="hover:bg-white/[0.02] transition">
           <td class="py-3 px-3">
             <p class="font-semibold text-white">${escapeHtml(t.apellidos_nombres)}</p>
-            <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)} · Cel: ${escapeHtml(t.celular)}</p>
+            <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)}</p>
           </td>
           <td class="py-3 px-3">
             <p class="font-mono font-bold text-gold-400">S/ ${escapeHtml(t.monto)}</p>
@@ -307,45 +302,12 @@
     }).join('');
   }
 
-  let modalTicketIdActual = null;
-
-  function mostrarModalQrTicket(t, ticketId = null) {
-    modalTicketIdActual = ticketId;
+  function mostrarModalQrTicket(t) {
     document.getElementById('mqr-nombre').textContent = t.apellidos_nombres;
-    document.getElementById('mqr-sub').textContent = `DNI ${t.dni} · S/ ${t.monto}${t.celular ? ' · Cel: ' + t.celular : ' · Sin celular'}`;
+    document.getElementById('mqr-sub').textContent = `DNI ${t.dni} · S/ ${t.monto}`;
     document.getElementById('mqr-img').src = t.qr_base64;
     document.getElementById('mqr-download').href = t.qr_download_url;
-    const waBtn = document.getElementById('mqr-wa');
-    const botBtn = document.getElementById('mqr-bot-btn');
-    if (t.whatsapp_url) {
-      waBtn.href = t.whatsapp_url;
-      waBtn.classList.remove('hidden');
-      botBtn.classList.toggle('hidden', !ticketId);
-    } else {
-      waBtn.classList.add('hidden');
-      botBtn.classList.add('hidden');
-    }
     document.getElementById('modal-qr').classList.remove('hidden');
-  }
-
-  async function reenviarWhatsappBot() {
-    if (!modalTicketIdActual) return;
-    const btn = document.getElementById('mqr-bot-btn');
-    btn.disabled = true;
-    btn.textContent = 'Enviando QR por WhatsApp...';
-    try {
-      const res = await fetch(`/panel/api/ticket/${modalTicketIdActual}/enviar-whatsapp/`, {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCsrfToken() },
-      });
-      const data = await res.json();
-      showToast(data.mensaje, data.ok ? 'success' : 'warning');
-    } catch (_) {
-      showToast('Error de red al contactar el servidor.', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = '⚡ Enviar Imagen QR Automático (WAHA / Evolution)';
-    }
   }
 
   async function confirmarPago(ticketId) {
@@ -356,14 +318,10 @@
         body: JSON.stringify({}),
       });
       const data = await res.json();
-      if (data.ok && data.whatsapp_auto && data.whatsapp_auto.enviado) {
-        showToast(`✓ Pago confirmado y QR enviado por WhatsApp (${data.whatsapp_auto.provider}) automáticamente.`, 'success');
-      } else {
-        showToast(data.mensaje || 'Actualizado', data.ok ? 'success' : 'error');
-      }
+      showToast(data.mensaje || 'Actualizado', data.ok ? 'success' : 'error');
       cargarDashboard();
       if (data.ok && data.ticket) {
-        mostrarModalQrTicket(data.ticket, ticketId);
+        mostrarModalQrTicket(data.ticket);
       }
     } catch (_) {
       showToast('Error de red al confirmar pago.', 'error');
@@ -391,7 +349,7 @@
       const res = await fetch(`/panel/api/ticket/${ticketId}/qr/`);
       const data = await res.json();
       if (!data.ok) { showToast(data.mensaje, 'error'); return; }
-      mostrarModalQrTicket(data.ticket, ticketId);
+      mostrarModalQrTicket(data.ticket);
     } catch (_) {
       showToast('No se pudo cargar el QR.', 'error');
     }

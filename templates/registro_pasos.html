@@ -106,22 +106,13 @@
           <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="apellidos_nombres"></p>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="inp-celular" class="block text-sm font-semibold text-slate-200 mb-1.5">Celular / WhatsApp (9 dígitos) *</label>
-            <input id="inp-celular" name="celular" type="tel" inputmode="numeric" maxlength="9" required
-                   placeholder="Ej: 987654321"
-                   class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono tracking-wider">
-            <p class="field-error text-xs text-rose-400 mt-1 hidden" data-for="celular"></p>
-          </div>
-          <div>
-            <label for="inp-metodo" class="block text-sm font-semibold text-slate-200 mb-1.5">Método de Pago en Puerta *</label>
-            <select id="inp-metodo" name="metodo_pago" class="input-dark w-full rounded-xl px-4 py-3.5 text-base">
-              <option value="YAPE">Yape</option>
-              <option value="PLIN">Plin</option>
-              <option value="EFECTIVO">Efectivo en Caja</option>
-            </select>
-          </div>
+        <div>
+          <label for="inp-metodo" class="block text-sm font-semibold text-slate-200 mb-1.5">Método de Pago en Puerta *</label>
+          <select id="inp-metodo" name="metodo_pago" class="input-dark w-full rounded-xl px-4 py-3.5 text-base">
+            <option value="YAPE">Yape</option>
+            <option value="PLIN">Plin</option>
+            <option value="EFECTIVO">Efectivo en Caja</option>
+          </select>
         </div>
 
         <div id="registro-error-global" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-200"></div>
@@ -232,16 +223,12 @@
         </div>
       </div>
 
-      <!-- Acciones: Descargar PNG + Enviar por WhatsApp -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <!-- Acción: Descargar QR en PNG -->
+      <div>
         <a id="p4-btn-descargar" href="#" download
-           class="py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-violet-600 hover:bg-violet-500 transition flex items-center justify-center gap-2 shadow-lg shadow-violet-600/25">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
+           class="w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-violet-600 hover:bg-violet-500 transition flex items-center justify-center gap-2 shadow-lg shadow-violet-600/25">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V4"/></svg>
           Descargar QR (PNG)
-        </a>
-        <a id="p4-btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer"
-           class="py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-500 transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/25">
-          Enviar a mi WhatsApp
         </a>
       </div>
 
@@ -258,7 +245,7 @@
   <!-- ================================================================== -->
   <div id="panel-consulta" class="hidden glass-card rounded-3xl p-5 sm:p-8 fade-in">
     <h2 class="text-lg sm:text-xl font-bold text-white mb-1">Consultar mi Entrada</h2>
-    <p class="text-xs text-slate-400 mb-5">Si ya pagaste en preventa o en puerta, ingresa tu DNI y tu Código de Alumno (o tu Celular / Primer Apellido) para ver y descargar tu QR.</p>
+    <p class="text-sm text-slate-400 mb-5">Si ya pagaste en preventa o en puerta, ingresa tu DNI y tu Código de Alumno (o tu Primer Apellido) para ver y descargar tu QR.</p>
 
     <form id="form-consulta" class="space-y-4">
       {% csrf_token %}
@@ -268,8 +255,8 @@
                class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono">
       </div>
       <div>
-        <label for="c-clave" class="block text-sm font-semibold text-slate-200 mb-1.5">Código de Alumno (10 dígitos), Celular o Apellido</label>
-        <input id="c-clave" type="text" maxlength="30" required placeholder="Ej: 2026100079, 987654321 o QUISPE"
+        <label for="c-clave" class="block text-sm font-semibold text-slate-200 mb-1.5">Código de Alumno (10 dígitos) o Primer Apellido</label>
+        <input id="c-clave" type="text" maxlength="30" required placeholder="Ej: 2026100079 o QUISPE"
                class="input-dark w-full rounded-xl px-4 py-3.5 text-base font-mono uppercase">
       </div>
       <div id="consulta-error" class="hidden rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs text-rose-200"></div>
@@ -390,13 +377,6 @@
         document.getElementById('p4-monto').textContent = `S/ ${ticket.monto} (${ticket.es_matriculado ? 'Matriculado' : 'Externo'})`;
         document.getElementById('p4-presencia').textContent = ticket.estado_asistencia_display;
         document.getElementById('p4-btn-descargar').href = ticket.qr_download_url;
-        const waBtn = document.getElementById('p4-btn-whatsapp');
-        if (ticket.whatsapp_url) {
-          waBtn.href = ticket.whatsapp_url;
-          waBtn.classList.remove('hidden');
-        } else {
-          waBtn.classList.add('hidden');
-        }
         setStepper(4);
       }, 320);
     } else if (ticket.estado_pago === 'ANULADO') {
@@ -461,7 +441,6 @@
       dni: document.getElementById('inp-dni').value,
       codigo_alumno: document.getElementById('inp-codigo').value,
       apellidos_nombres: document.getElementById('inp-nombre').value,
-      celular: document.getElementById('inp-celular').value,
       metodo_pago: document.getElementById('inp-metodo').value,
     };
 
@@ -510,7 +489,7 @@
 
     const payload = {
       dni: document.getElementById('c-dni').value,
-      codigo_o_celular: document.getElementById('c-clave').value,
+      codigo_o_apellido: document.getElementById('c-clave').value,
     };
 
     try {

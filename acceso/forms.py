@@ -30,14 +30,6 @@ class RegistroTicketForm(forms.Form):
             'required': 'Ingresa tu DNI de 8 dígitos.',
         },
     )
-    celular = forms.CharField(
-        max_length=9,
-        min_length=9,
-        required=True,
-        error_messages={
-            'required': 'Ingresa tu número de celular de 9 dígitos.',
-        },
-    )
     metodo_pago = forms.ChoiceField(
         choices=Ticket.MetodoPago.choices,
         required=True,
@@ -62,16 +54,10 @@ class RegistroTicketForm(forms.Form):
             raise forms.ValidationError('El DNI debe tener exactamente 8 dígitos numéricos.')
         return val
 
-    def clean_celular(self):
-        val = normalizar_celular(self.cleaned_data.get('celular', ''))
-        if not re.match(r'^9\d{8}$', val):
-            raise forms.ValidationError('El celular debe tener 9 dígitos y empezar con 9.')
-        return val
-
 
 class ConsultaTicketForm(forms.Form):
     dni = forms.CharField(max_length=8, required=True)
-    codigo_o_celular = forms.CharField(max_length=30, required=True)
+    codigo_o_apellido = forms.CharField(max_length=30, required=True)
 
     def clean_dni(self):
         val = normalizar_dni(self.cleaned_data.get('dni', ''))
@@ -79,10 +65,10 @@ class ConsultaTicketForm(forms.Form):
             raise forms.ValidationError('El DNI debe tener 8 dígitos numéricos.')
         return val
 
-    def clean_codigo_o_celular(self):
-        val = normalizar_codigo(self.cleaned_data.get('codigo_o_celular', ''))
+    def clean_codigo_o_apellido(self):
+        val = normalizar_codigo(self.cleaned_data.get('codigo_o_apellido', ''))
         if len(val) < 3:
-            raise forms.ValidationError('Ingresa tu Código de Alumno (o tu Celular si eres externo).')
+            raise forms.ValidationError('Ingresa tu Código de Alumno (10 dígitos) o tu Primer Apellido.')
         return val
 
 

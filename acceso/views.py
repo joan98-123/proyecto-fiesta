@@ -74,7 +74,6 @@ def _serializar_ticket_publico(request, ticket: Ticket) -> dict:
         'apellidos_nombres': ticket.apellidos_nombres,
         'codigo_alumno': ticket.codigo_alumno,
         'dni': ticket.dni,
-        'celular': ticket.celular,
         'es_matriculado': ticket.es_matriculado,
         'tarifa_etiqueta': 'Alumno Matriculado' if ticket.es_matriculado else 'Externo / No Matriculado',
         'monto': f'{ticket.monto:.2f}',
@@ -88,16 +87,14 @@ def _serializar_ticket_publico(request, ticket: Ticket) -> dict:
         'pagado_en': timezone.localtime(ticket.pagado_en).strftime('%d/%m/%Y %H:%M:%S') if ticket.pagado_en else None,
         'qr_base64': None,
         'qr_download_url': None,
-        'whatsapp_url': None,
+        'pase_url': None,
     }
     if ticket.estado_pago == Ticket.EstadoPago.PAGADO and ticket.qr_payload:
         download_path = reverse('acceso:descargar_qr_png', kwargs={'token_uuid': ticket.token_uuid})
         pase_path = reverse('acceso:pase_digital', kwargs={'token_uuid': ticket.token_uuid})
-        pase_abs = request.build_absolute_uri(pase_path)
         data['qr_base64'] = generar_qr_base64(ticket.qr_payload)
         data['qr_download_url'] = download_path
-        data['pase_url'] = pase_abs
-        data['whatsapp_url'] = construir_link_whatsapp(ticket, url_pase=pase_abs) if ticket.celular else None
+        data['pase_url'] = request.build_absolute_uri(pase_path)
     return data
 
 
@@ -184,7 +181,7 @@ def api_crear_registro(request):
                 apellidos_nombres=cd['apellidos_nombres'],
                 codigo_alumno=codigo,
                 dni=dni,
-                celular=cd['celular'],
+                celular='',
                 es_matriculado=es_matriculado,
                 padron_ref=padron_obj,
                 monto=monto_real,
@@ -219,7 +216,7 @@ def api_estado_ticket(request, token_uuid):
 def api_consultar_ticket(request):
     """
     Permite al estudiante consultar el estado de su entrada y recuperar su QR
-    ingresando DNI + Código de Alumno, Celular o Primer Apellido (útil para preventa sin celular).
+    ingresando DNI + Código de Alumno o Primer Apellido.
     """
     if _rate_limit_excedido(f'rl_consultar:{_client_ip(request)}', limite=30, ventana_seg=300):
         return JsonResponse(
@@ -227,18 +224,18 @@ def api_consultar_ticket(request):
             status=429,
         )
     data = _parse_json_body(request)
+    # Compatibilidad si algún cliente envía 'codigo_o_celular'
+    if 'codigo_o_apellido' not in data and 'codigo_o_celular' in data:
+        data['codigo_o_apellido'] = data['codigo_o_celular']
     form = ConsultaTicketForm(data)
     if not form.is_valid():
         return JsonResponse({'ok': False, 'errores': form.errors}, status=400)
 
     dni = form.cleaned_data['dni']
-    clave_raw = (data.get('codigo_o_celular') or '').strip()
-    clave = form.cleaned_data['codigo_o_celular']
-    clave_num = normalizar_celular(clave)
+    clave_raw = (data.get('codigo_o_apellido') or '').strip()
+    clave = form.cleaned_data['codigo_o_apellido']
 
     filtro_verificacion = Q(codigo_alumno__iexact=clave)
-    if len(clave_num) == 9:
-        filtro_verificacion |= Q(celular=clave_num)
     if len(clave_raw) >= 3:
         filtro_verificacion |= Q(apellidos_nombres__icontains=clave_raw)
 
@@ -255,7 +252,7 @@ def api_consultar_ticket(request):
         return JsonResponse(
             {
                 'ok': False,
-                'mensaje': 'No encontramos una entrada activa con esos datos. Verifica tu DNI y tu Código de Alumno, Celular o Apellido.',
+                'mensaje': 'No encontramos una entrada activa con esos datos. Verifica tu DNI y tu Código de Alumno o Apellido.',
             },
             status=404,
         )
@@ -473,15 +470,9 @@ def api_confirmar_pago(request, ticket_id):
         ticket.aprobado_por = request.user
         ticket.save(update_fields=['metodo_pago', 'qr_payload', 'estado_pago', 'pagado_en', 'aprobado_por'])
 
-    # Intento opcional de envío automático por WhatsApp Cloud API si está configurada
-    pase_abs = request.build_absolute_uri(reverse('acceso:pase_digital', kwargs={'token_uuid': ticket.token_uuid}))
-    qr_png_abs = request.build_absolute_uri(reverse('acceso:descargar_qr_png', kwargs={'token_uuid': ticket.token_uuid}))
-    wsp_auto = enviar_qr_whatsapp_automatico(ticket, url_pase=pase_abs, url_qr_png=qr_png_abs)
-
     return JsonResponse({
         'ok': True,
         'mensaje': f'Pago confirmado para {ticket.apellidos_nombres} (S/ {ticket.monto:.2f}). QR generado.',
-        'whatsapp_auto': wsp_auto,
         'ticket': _serializar_ticket_publico(request, ticket),
     })
 
