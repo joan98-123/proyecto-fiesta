@@ -205,6 +205,14 @@ class FiestaControlAccesoTests(TestCase):
         p_res = self.client.get(reverse('acceso:pase_digital', args=[t_ext.token_uuid]))
         self.assertEqual(p_res.status_code, 200)
 
+        # Descarga del Pase Digital completo en PNG (900x1260 con QR + Nombres + DNI + Código)
+        from PIL import Image
+        dl_res = self.client.get(reverse('acceso:descargar_qr_png', args=[t_ext.token_uuid]))
+        self.assertEqual(dl_res.status_code, 200)
+        self.assertEqual(dl_res['Content-Type'], 'image/png')
+        im = Image.open(io.BytesIO(dl_res.content))
+        self.assertEqual(im.size, (900, 1260))
+
     def test_envio_automatico_whatsapp_waha_y_evolution(self):
         import os
         from unittest.mock import MagicMock, patch

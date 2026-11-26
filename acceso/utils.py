@@ -138,6 +138,135 @@ def generar_qr_base64(payload: str) -> str:
     return f'data:image/png;base64,{b64}'
 
 
+def _cargar_fuente(size: int, bold: bool = False):
+    """Carga fuente TrueType legible en Linux (Vercel) o Windows con fallback vectorial seguro."""
+    from PIL import ImageFont
+
+    candidatos = (
+        [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf',
+            'C:/Windows/Fonts/arialbd.ttf',
+            'C:/Windows/Fonts/segoeuib.ttf',
+        ]
+        if bold
+        else [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf',
+            'C:/Windows/Fonts/arial.ttf',
+            'C:/Windows/Fonts/segoeui.ttf',
+        ]
+    )
+    for ruta in candidatos:
+        if os.path.exists(ruta):
+            try:
+                return ImageFont.truetype(ruta, size=size)
+            except Exception:
+                pass
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:
+        return ImageFont.load_default()
+
+
+def generar_pase_png_bytes(ticket: Ticket) -> bytes:
+    """
+    Genera una tarjeta PNG HD descargable con el QR firmado + Nombres y Apellidos,
+    DNI, Código de Estudiante y estado PAGADO listo para presentar en puerta.
+    """
+    import textwrap
+    from PIL import Image, ImageDraw
+
+    W, H = 900, 1260
+    img = Image.new('RGB', (W, H), '#070B14')
+    draw = ImageDraw.Draw(img)
+
+    # Tarjeta interior con borde elegante
+    draw.rounded_rectangle([32, 32, W - 32, H - 32], radius=36, fill='#0F172A', outline='#334155', width=3)
+    # Franja superior de acento
+    draw.rounded_rectangle([32, 32, W - 32, 52], radius=16, fill='#7C3AED')
+
+    f_badge = _cargar_fuente(22, bold=True)
+    f_title = _cargar_fuente(34, bold=True)
+    f_name = _cargar_fuente(34, bold=True)
+    f_label = _cargar_fuente(20, bold=False)
+    f_value = _cargar_fuente(30, bold=True)
+    f_footer = _cargar_fuente(20, bold=False)
+
+    def draw_centered(y, text, font, fill):
+        bbox = draw.textbbox((0, 0), text, font=font)
+        tw = bbox[2] - bbox[0]
+        draw.text(((W - tw) // 2, y), text, font=font, fill=fill)
+
+    # Encabezado
+    draw.rounded_rectangle([290, 80, W - 290, 124], radius=22, fill='#1E1B4B', outline='#8B5CF6', width=2)
+    draw_centered(89, 'PASE DIGITAL OFICIAL', f_badge, '#F5C451')
+
+    titulo_evento = (settings.EVENTO_NOMBRE or 'Almuerzo de Confraternidad PAISI').upper()
+    lineas_titulo = textwrap.wrap(titulo_evento, width=28)[:2]
+    y_t = 144
+    for linea in lineas_titulo:
+        draw_centered(y_t, linea, f_title, '#F8FAFC')
+        y_t += 44
+
+    # Contenedor blanco para el código QR
+    qr_size = 500
+    qr_box_pad = 28
+    qr_box_w = qr_size + qr_box_pad * 2
+    qr_x0 = (W - qr_box_w) // 2
+    qr_y0 = 250
+    draw.rounded_rectangle(
+        [qr_x0, qr_y0, qr_x0 + qr_box_w, qr_y0 + qr_box_w],
+        radius=28,
+        fill='#FFFFFF',
+    )
+
+    qr = qrcode.QRCode(version=None, error_correction=ERROR_CORRECT_H, box_size=12, border=2)
+    qr.add_data(ticket.qr_payload)
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color='#0B0F19', back_color='#FFFFFF').convert('RGB')
+    qr_img = qr_img.resize((qr_size, qr_size), Image.Resampling.NEAREST)
+    img.paste(qr_img, (qr_x0 + qr_box_pad, qr_y0 + qr_box_pad))
+
+    # Datos del asistente
+    y_info = qr_y0 + qr_box_w + 36
+    draw_centered(y_info, 'ASISTENTE', f_label, '#94A3B8')
+    y_info += 28
+
+    nombre_lineas = textwrap.wrap(ticket.apellidos_nombres.upper(), width=28)[:2]
+    for linea in nombre_lineas:
+        draw_centered(y_info, linea, f_name, '#FFFFFF')
+        y_info += 42
+
+    # Cuadros de DNI y Código de Estudiante
+    y_cards = y_info + 22
+    card_h = 112
+    # DNI
+    draw.rounded_rectangle([72, y_cards, 434, y_cards + card_h], radius=20, fill='#1E293B', outline='#334155', width=2)
+    draw.text((98, y_cards + 18), 'DNI', font=f_label, fill='#94A3B8')
+    draw.text((98, y_cards + 52), str(ticket.dni or '-'), font=f_value, fill='#F8FAFC')
+
+    # Código de Estudiante / Tipo
+    cod_texto = ticket.codigo_alumno if ticket.codigo_alumno else ticket.get_tipo_asistente_display().upper()
+    draw.rounded_rectangle([466, y_cards, W - 72, y_cards + card_h], radius=20, fill='#1E293B', outline='#334155', width=2)
+    draw.text((492, y_cards + 18), 'CÓDIGO DE ALUMNO', font=f_label, fill='#94A3B8')
+    draw.text((492, y_cards + 52), str(cod_texto)[:16], font=f_value, fill='#F5C451')
+
+    # Pill inferior de estado PAGADO
+    y_pill = y_cards + card_h + 28
+    tipo_lbl = ticket.get_tipo_asistente_display().upper()
+    estado_txt = f'PAGADO  ·  S/ {ticket.monto:.2f}  ·  {tipo_lbl}'
+    draw.rounded_rectangle([140, y_pill, W - 140, y_pill + 54], radius=27, fill='#064E3B', outline='#10B981', width=2)
+    draw_centered(y_pill + 14, estado_txt, f_badge, '#6EE7B7')
+
+    # Pie de página
+    draw_centered(H - 84, 'Presenta este pase en puerta · Control de Acceso Anti-Passback', f_footer, '#64748B')
+
+    buf = io.BytesIO()
+    img.save(buf, format='PNG', optimize=True)
+    return buf.getvalue()
+
+
 def construir_link_whatsapp(ticket: Ticket, url_pase: str = '') -> str:
     """
     Genera enlace directo de WhatsApp (https://wa.me/51<celular>?text=...)

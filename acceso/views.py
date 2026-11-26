@@ -26,6 +26,7 @@ from .utils import (
     construir_link_whatsapp,
     enviar_qr_whatsapp_automatico,
     exportar_reporte_excel,
+    generar_pase_png_bytes,
     generar_qr_base64,
     generar_qr_png_bytes,
     generar_token_qr_firmado,
@@ -298,14 +299,14 @@ def pase_digital_view(request, token_uuid):
 
 @require_GET
 def descargar_qr_png(request, token_uuid):
-    """Descarga directa del código QR en formato PNG (solo si está PAGADO)."""
+    """Descarga directa del Pase Digital completo en PNG (QR + Nombres, DNI y Código)."""
     ticket = get_object_or_404(Ticket, token_uuid=token_uuid)
     if ticket.estado_pago != Ticket.EstadoPago.PAGADO or not ticket.qr_payload:
         return HttpResponse('El pase aún no ha sido confirmado o fue anulado.', status=403)
 
-    png_bytes = generar_qr_png_bytes(ticket.qr_payload)
+    png_bytes = generar_pase_png_bytes(ticket)
     response = HttpResponse(png_bytes, content_type='image/png')
-    response['Content-Disposition'] = f'attachment; filename="pase-fiesta-{ticket.dni}.png"'
+    response['Content-Disposition'] = f'attachment; filename="pase-paisi-{ticket.dni}.png"'
     response['Cache-Control'] = 'no-store'
     return response
 
