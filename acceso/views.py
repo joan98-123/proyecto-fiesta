@@ -184,6 +184,7 @@ def api_crear_registro(request):
                 codigo_alumno=codigo,
                 dni=dni,
                 celular='',
+                tipo_asistente=Ticket.TipoAsistente.MATRICULADO if es_matriculado else Ticket.TipoAsistente.EXTERNO,
                 es_matriculado=es_matriculado,
                 padron_ref=padron_obj,
                 monto=monto_real,
@@ -391,8 +392,9 @@ def api_dashboard_datos(request):
 
     # Suma exacta de lo realmente recaudado (pagos completos + abonos parciales de S/ 20, S/ 50, etc.)
     total_recaudado = activos_qs.aggregate(s=Sum('monto_pagado'))['s'] or Decimal('0.00')
-    cant_60 = pagados_qs.filter(es_matriculado=True).count()
-    cant_40 = pagados_qs.filter(es_matriculado=False).count()
+    cant_60 = pagados_qs.filter(tipo_asistente=Ticket.TipoAsistente.MATRICULADO).count()
+    cant_40 = pagados_qs.filter(tipo_asistente=Ticket.TipoAsistente.EXTERNO).count()
+    cant_docentes = pagados_qs.filter(tipo_asistente=Ticket.TipoAsistente.DOCENTE).count()
     aforo_actual = pagados_qs.filter(estado_asistencia=Ticket.EstadoAsistencia.INGRESADO).count()
     total_salidas = LogAcceso.objects.filter(tipo_evento=LogAcceso.TipoEvento.SALIDA).count()
     total_pendientes = pendientes_qs.count()
@@ -405,6 +407,8 @@ def api_dashboard_datos(request):
             'codigo_alumno': t.codigo_alumno or 'Externo',
             'apellidos_nombres': t.apellidos_nombres,
             'es_matriculado': t.es_matriculado,
+            'tipo_asistente': t.tipo_asistente,
+            'tipo_asistente_display': t.get_tipo_asistente_display(),
             'monto': f'{t.monto:.2f}',
             'monto_pagado': f'{t.monto_pagado:.2f}',
             'saldo_pendiente': f'{max(t.monto - t.monto_pagado, Decimal("0.00")):.2f}',
@@ -442,6 +446,8 @@ def api_dashboard_datos(request):
             'codigo_alumno': t.codigo_alumno or '-',
             'apellidos_nombres': t.apellidos_nombres,
             'es_matriculado': t.es_matriculado,
+            'tipo_asistente': t.tipo_asistente,
+            'tipo_asistente_display': t.get_tipo_asistente_display(),
             'monto': f'{t.monto:.2f}',
             'monto_pagado': f'{t.monto_pagado:.2f}',
             'saldo_pendiente': f'{max(t.monto - t.monto_pagado, Decimal("0.00")):.2f}',
@@ -466,7 +472,8 @@ def api_dashboard_datos(request):
             'total_recaudado': f'{total_recaudado:.2f}',
             'cant_60': cant_60,
             'cant_40': cant_40,
-            'total_pagados': cant_60 + cant_40,
+            'cant_docentes': cant_docentes,
+            'total_pagados': cant_60 + cant_40 + cant_docentes,
             'total_activos': activos_qs.count(),
             'aforo_actual': aforo_actual,
             'total_salidas': total_salidas,

@@ -36,13 +36,15 @@
       <p class="text-[11px] text-slate-500 mt-1"><span id="kpi-pagados">0</span> entradas confirmadas</p>
     </div>
     <div class="glass-card rounded-2xl p-4 sm:p-5">
-      <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Tarifas (S/60 vs S/40)</p>
+      <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Matr. / Ext. / Docentes</p>
       <p class="font-mono text-xl sm:text-2xl font-extrabold text-white mt-1">
         <span id="kpi-60" class="text-violet-400">0</span>
         <span class="text-slate-600 text-base mx-1">/</span>
         <span id="kpi-40" class="text-sky-400">0</span>
+        <span class="text-slate-600 text-base mx-1">/</span>
+        <span id="kpi-docentes" class="text-fuchsia-400">0</span>
       </p>
-      <p class="text-[11px] text-slate-500 mt-1">Matriculados / Externos</p>
+      <p class="text-[11px] text-slate-500 mt-1">S/60 · S/40 · Docentes (var.)</p>
     </div>
     <div class="glass-card rounded-2xl p-4 sm:p-5 border-emerald-500/20">
       <p class="text-[11px] uppercase tracking-wider text-emerald-400 font-semibold">Aforo Dentro Ahora</p>
@@ -188,6 +190,7 @@
       document.getElementById('kpi-pagados').textContent = k.total_pagados;
       document.getElementById('kpi-60').textContent = k.cant_60;
       document.getElementById('kpi-40').textContent = k.cant_40;
+      document.getElementById('kpi-docentes').textContent = k.cant_docentes ?? 0;
       document.getElementById('kpi-aforo').textContent = k.aforo_actual;
       document.getElementById('kpi-salidas').textContent = k.total_salidas;
       document.getElementById('kpi-pendientes').textContent = k.total_pendientes;
@@ -277,7 +280,10 @@
         <tr class="${rowBg} transition">
           <td class="py-3 px-2 text-center font-mono text-xs font-bold ${esPendiente ? 'text-rose-300' : 'text-slate-400'}">${t.numero}</td>
           <td class="py-3 px-3">
-            <p class="font-semibold ${esPendiente ? 'text-rose-100' : 'text-white'}">${escapeHtml(t.apellidos_nombres)}</p>
+            <p class="font-semibold ${esPendiente ? 'text-rose-100' : 'text-white'}">
+              ${escapeHtml(t.apellidos_nombres)}
+              ${t.tipo_asistente === 'DOCENTE' ? '<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/35">DOCENTE</span>' : ''}
+            </p>
             <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)}</p>
           </td>
           <td class="py-3 px-3">

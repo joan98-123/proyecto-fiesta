@@ -79,6 +79,11 @@ class Ticket(models.Model):
         PUERTA = 'PUERTA', 'Venta en Puerta'
         PREVENTA_EXCEL = 'PREVENTA_EXCEL', 'Preventa (Importado Excel)'
 
+    class TipoAsistente(models.TextChoices):
+        MATRICULADO = 'MATRICULADO', 'Matriculado'
+        EXTERNO = 'EXTERNO', 'Invitado Externo'
+        DOCENTE = 'DOCENTE', 'Docente'
+
     token_uuid = models.UUIDField(
         default=uuid.uuid4,
         unique=True,
@@ -103,10 +108,9 @@ class Ticket(models.Model):
         verbose_name='Código de Alumno',
     )
     dni = models.CharField(
-        max_length=8,
+        max_length=20,
         db_index=True,
-        validators=[dni_validator],
-        verbose_name='DNI',
+        verbose_name='DNI / Identificador',
     )
     celular = models.CharField(
         max_length=9,
@@ -120,6 +124,13 @@ class Ticket(models.Model):
         default=OrigenRegistro.PUERTA,
         db_index=True,
         verbose_name='Origen del Registro',
+    )
+    tipo_asistente = models.CharField(
+        max_length=15,
+        choices=TipoAsistente.choices,
+        default=TipoAsistente.EXTERNO,
+        db_index=True,
+        verbose_name='Tipo de Asistente',
     )
 
     es_matriculado = models.BooleanField(default=False, verbose_name='Es Matriculado')

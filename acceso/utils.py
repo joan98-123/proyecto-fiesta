@@ -490,17 +490,12 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
             dni_raw = str(row[idx['dni']] if idx['dni'] < len(row) and row[idx['dni']] is not None else '').strip()
             dni = normalizar_dni(dni_raw)
 
-            if not nombre_completo and not dni:
-                continue
-
-            if len(dni) != 8:
-                omitidos += 1
-                detalle_omitidos.append(f'Fila {row_num}: {nombre_completo or "(sin nombre)"} — DNI faltante o inválido ({dni_raw or "vacío"})')
+            if not nombre_completo and not dni_raw:
                 continue
 
             if len(nombre_completo) < 2:
                 omitidos += 1
-                detalle_omitidos.append(f'Fila {row_num}: DNI {dni} — falta nombre')
+                detalle_omitidos.append(f'Fila {row_num}: DNI {dni_raw} — falta nombre')
                 continue
 
             fila_completa_upper = ' '.join(valores_texto).upper()
@@ -508,12 +503,31 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
 
             codigo_raw = str(row[idx['codigo']] if idx['codigo'] is not None and idx['codigo'] < len(row) and row[idx['codigo']] is not None else '').strip()
             codigo_upper = codigo_raw.upper()
-            es_invitado_externo = 'EXTERNO' in codigo_upper or 'INVITADO' in codigo_upper
+            dni_upper = dni_raw.upper()
 
-            if es_invitado_externo or 'FALTA' in codigo_upper:
+            es_docente = ('DOCENTE' in dni_upper) or ('DOCENTE' in codigo_upper)
+            es_invitado_externo = (not es_docente) and ('EXTERNO' in codigo_upper or 'INVITADO' in codigo_upper)
+
+            if es_docente or es_invitado_externo or 'FALTA' in codigo_upper:
                 codigo = ''
             else:
                 codigo = normalizar_codigo(codigo_raw)
+
+            # Resolver identificador DNI (soporta 8 dígitos, 7 dígitos, DOCENTE sin DNI o alumno con código sin DNI)
+            if len(dni) == 8:
+                dni_final = dni
+            elif es_docente:
+                # Identificador estable para docentes sin DNI numérico (no duplica al re-sincronizar)
+                h = hashlib.sha256(nombre_completo.encode('utf-8')).hexdigest()[:6].upper()
+                dni_final = f'DOC-{h}'
+            elif len(dni) == 7:
+                dni_final = dni
+            elif codigo:
+                dni_final = f'COD-{codigo[:15]}'
+            else:
+                omitidos += 1
+                detalle_omitidos.append(f'Fila {row_num}: {nombre_completo} — sin DNI ni código ({dni_raw or "vacío"})')
+                continue
 
             celular = ''
             if idx['celular'] is not None and idx['celular'] < len(row) and row[idx['celular']] is not None:
@@ -521,7 +535,7 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 if len(cel_clean) == 9:
                     celular = cel_clean
 
-            # Determinar monto y si es matriculado o externo
+            # Determinar monto y tipo de asistente (DOCENTE tiene precio variable según el Excel)
             monto_excel = None
             if idx['monto'] is not None and idx['monto'] < len(row) and row[idx['monto']] is not None:
                 m_str = re.sub(r'[^\d.,]', '', str(row[idx['monto']])).replace(',', '.')
@@ -532,18 +546,29 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                         monto_excel = None
 
             es_padron, monto_padron, padron_obj = calcular_tarifa(dni=dni, codigo_alumno=codigo)
-            if es_invitado_externo:
+            if es_docente:
+                tipo_asistente = Ticket.TipoAsistente.DOCENTE
+                es_matriculado = False
+                tarifa_esperada = monto_excel if (monto_excel is not None and monto_excel > 0) else Decimal('50.00')
+            elif es_invitado_externo:
+                tipo_asistente = Ticket.TipoAsistente.EXTERNO
                 es_matriculado = False
                 tarifa_esperada = Decimal(settings.TARIFA_EXTERNO)
             elif codigo or es_padron or (monto_excel is not None and monto_excel >= Decimal('50.00')):
+                tipo_asistente = Ticket.TipoAsistente.MATRICULADO
                 es_matriculado = True
                 tarifa_esperada = Decimal(settings.TARIFA_MATRICULADO)
             else:
+                tipo_asistente = Ticket.TipoAsistente.EXTERNO
                 es_matriculado = False
                 tarifa_esperada = Decimal(settings.TARIFA_EXTERNO)
 
-            # Si tiene marca "FALTA" o no pagó el monto completo -> PENDIENTE_PAGO (SIN QR)
-            pago_incompleto = tiene_marca_falta or (monto_excel is None or monto_excel <= 0) or (monto_excel < tarifa_esperada)
+            # Si es DOCENTE con precio variable > 0 y no dice FALTA, se considera PAGADO completo
+            if es_docente:
+                pago_incompleto = tiene_marca_falta or (monto_excel is None or monto_excel <= 0)
+            else:
+                pago_incompleto = tiene_marca_falta or (monto_excel is None or monto_excel <= 0) or (monto_excel < tarifa_esperada)
+
             monto_final = tarifa_esperada if pago_incompleto else monto_excel
             monto_abonado = (monto_excel if (monto_excel is not None and monto_excel > 0) else Decimal('0.00')) if pago_incompleto else monto_final
             saldo_restante = max(monto_final - monto_abonado, Decimal('0.00'))
@@ -562,7 +587,7 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                     metodo = Ticket.MetodoPago.EFECTIVO
 
             existente = Ticket.objects.filter(
-                dni=dni,
+                dni=dni_final,
                 estado_pago__in=[Ticket.EstadoPago.PENDIENTE_PAGO, Ticket.EstadoPago.PAGADO],
             ).first()
 
@@ -573,6 +598,7 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 if celular:
                     existente.celular = celular
                 existente.es_matriculado = es_matriculado
+                existente.tipo_asistente = tipo_asistente
                 existente.padron_ref = padron_obj
                 existente.monto = monto_final
                 existente.metodo_pago = metodo
@@ -596,9 +622,10 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 ticket = Ticket.objects.create(
                     apellidos_nombres=nombre_completo[:200],
                     codigo_alumno=codigo,
-                    dni=dni,
+                    dni=dni_final,
                     celular=celular,
                     origen=Ticket.OrigenRegistro.PREVENTA_EXCEL,
+                    tipo_asistente=tipo_asistente,
                     es_matriculado=es_matriculado,
                     padron_ref=padron_obj,
                     monto=monto_final,
