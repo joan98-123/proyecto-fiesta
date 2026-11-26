@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import login as auth_login, logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse, JsonResponse
@@ -378,27 +379,36 @@ def api_dashboard_datos(request):
     q = (request.GET.get('q') or '').strip()
     filtro_pago = (request.GET.get('estado_pago') or '').strip()
     filtro_presencia = (request.GET.get('estado_asistencia') or '').strip()
+    try:
+        page_num = max(1, int(request.GET.get('page') or 1))
+    except ValueError:
+        page_num = 1
+    page_size = 25
 
     pagados_qs = Ticket.objects.filter(estado_pago=Ticket.EstadoPago.PAGADO)
     pendientes_qs = Ticket.objects.filter(estado_pago=Ticket.EstadoPago.PENDIENTE_PAGO).order_by('creado_en')
+    activos_qs = Ticket.objects.filter(estado_pago__in=[Ticket.EstadoPago.PAGADO, Ticket.EstadoPago.PENDIENTE_PAGO])
 
-    total_recaudado = pagados_qs.aggregate(s=Sum('monto'))['s'] or Decimal('0.00')
+    # Suma exacta de lo realmente recaudado (pagos completos + abonos parciales de S/ 20, S/ 50, etc.)
+    total_recaudado = activos_qs.aggregate(s=Sum('monto_pagado'))['s'] or Decimal('0.00')
     cant_60 = pagados_qs.filter(es_matriculado=True).count()
     cant_40 = pagados_qs.filter(es_matriculado=False).count()
     aforo_actual = pagados_qs.filter(estado_asistencia=Ticket.EstadoAsistencia.INGRESADO).count()
     total_salidas = LogAcceso.objects.filter(tipo_evento=LogAcceso.TipoEvento.SALIDA).count()
     total_pendientes = pendientes_qs.count()
 
-    # Cola de pendientes en tiempo real
+    # Cola de pendientes en tiempo real (incluyendo abonos parciales en rojo)
     pendientes_list = [
         {
             'id': t.id,
             'dni': t.dni,
             'codigo_alumno': t.codigo_alumno or 'Externo',
             'apellidos_nombres': t.apellidos_nombres,
-            'celular': t.celular,
             'es_matriculado': t.es_matriculado,
             'monto': f'{t.monto:.2f}',
+            'monto_pagado': f'{t.monto_pagado:.2f}',
+            'saldo_pendiente': f'{max(t.monto - t.monto_pagado, Decimal("0.00")):.2f}',
+            'nota_pago': t.nota_pago,
             'metodo_pago': t.metodo_pago,
             'metodo_pago_display': t.get_metodo_pago_display(),
             'creado_en': timezone.localtime(t.creado_en).strftime('%H:%M:%S'),
@@ -406,30 +416,36 @@ def api_dashboard_datos(request):
         for t in pendientes_qs[:100]
     ]
 
-    # Tabla general con búsqueda y filtros
+    # Tabla general con búsqueda, filtros y paginación real
     qs = Ticket.objects.select_related('aprobado_por').order_by('-creado_en')
     if q:
         qs = qs.filter(
             Q(dni__icontains=q)
             | Q(apellidos_nombres__icontains=q)
             | Q(codigo_alumno__icontains=q)
-            | Q(celular__icontains=q)
         )
     if filtro_pago in dict(Ticket.EstadoPago.choices):
         qs = qs.filter(estado_pago=filtro_pago)
     if filtro_presencia in dict(Ticket.EstadoAsistencia.choices):
         qs = qs.filter(estado_asistencia=filtro_presencia)
 
+    paginator = Paginator(qs, page_size)
+    page_obj = paginator.get_page(page_num)
+    start_index = page_obj.start_index() if paginator.count > 0 else 0
+
     asistentes_list = [
         {
+            'numero': start_index + idx,
             'id': t.id,
             'token_uuid': str(t.token_uuid),
             'dni': t.dni,
             'codigo_alumno': t.codigo_alumno or '-',
             'apellidos_nombres': t.apellidos_nombres,
-            'celular': t.celular,
             'es_matriculado': t.es_matriculado,
             'monto': f'{t.monto:.2f}',
+            'monto_pagado': f'{t.monto_pagado:.2f}',
+            'saldo_pendiente': f'{max(t.monto - t.monto_pagado, Decimal("0.00")):.2f}',
+            'nota_pago': t.nota_pago,
             'metodo_pago': t.metodo_pago,
             'metodo_pago_display': t.get_metodo_pago_display(),
             'estado_pago': t.estado_pago,
@@ -441,7 +457,7 @@ def api_dashboard_datos(request):
             'total_ingresos': t.total_ingresos,
             'total_salidas': t.total_salidas,
         }
-        for t in qs[:200]
+        for idx, t in enumerate(page_obj.object_list)
     ]
 
     return JsonResponse({
@@ -451,10 +467,20 @@ def api_dashboard_datos(request):
             'cant_60': cant_60,
             'cant_40': cant_40,
             'total_pagados': cant_60 + cant_40,
+            'total_activos': activos_qs.count(),
             'aforo_actual': aforo_actual,
             'total_salidas': total_salidas,
             'total_pendientes': total_pendientes,
             'total_padron': PadronMatriculado.objects.count(),
+        },
+        'paginacion': {
+            'page': page_obj.number,
+            'total_pages': paginator.num_pages,
+            'total_items': paginator.count,
+            'start_index': start_index,
+            'end_index': page_obj.end_index() if paginator.count > 0 else 0,
+            'has_previous': page_obj.has_previous(),
+            'has_next': page_obj.has_next(),
         },
         'pendientes': pendientes_list,
         'asistentes': asistentes_list,
@@ -484,9 +510,11 @@ def api_confirmar_pago(request, ticket_id):
 
         ticket.qr_payload = generar_token_qr_firmado(ticket.token_uuid)
         ticket.estado_pago = Ticket.EstadoPago.PAGADO
+        ticket.monto_pagado = ticket.monto
+        ticket.nota_pago = ''
         ticket.pagado_en = timezone.now()
         ticket.aprobado_por = request.user
-        ticket.save(update_fields=['metodo_pago', 'qr_payload', 'estado_pago', 'pagado_en', 'aprobado_por'])
+        ticket.save(update_fields=['metodo_pago', 'qr_payload', 'estado_pago', 'monto_pagado', 'nota_pago', 'pagado_en', 'aprobado_por'])
 
     return JsonResponse({
         'ok': True,

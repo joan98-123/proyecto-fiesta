@@ -135,7 +135,19 @@ class Ticket(models.Model):
         max_digits=6,
         decimal_places=2,
         default=Decimal('40.00'),
-        verbose_name='Monto (S/)',
+        verbose_name='Monto Tarifa (S/)',
+    )
+    monto_pagado = models.DecimalField(
+        max_digits=6,
+        decimal_places=2,
+        default=Decimal('0.00'),
+        verbose_name='Monto Abonado (S/)',
+    )
+    nota_pago = models.CharField(
+        max_length=120,
+        blank=True,
+        default='',
+        verbose_name='Nota de Pago',
     )
     metodo_pago = models.CharField(
         max_length=15,

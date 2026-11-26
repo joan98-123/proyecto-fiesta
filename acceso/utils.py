@@ -545,6 +545,9 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
             # Si tiene marca "FALTA" o no pagó el monto completo -> PENDIENTE_PAGO (SIN QR)
             pago_incompleto = tiene_marca_falta or (monto_excel is None or monto_excel <= 0) or (monto_excel < tarifa_esperada)
             monto_final = tarifa_esperada if pago_incompleto else monto_excel
+            monto_abonado = (monto_excel if (monto_excel is not None and monto_excel > 0) else Decimal('0.00')) if pago_incompleto else monto_final
+            saldo_restante = max(monto_final - monto_abonado, Decimal('0.00'))
+            nota_pago_val = f'Abonó S/ {monto_abonado:.2f} · Falta S/ {saldo_restante:.2f}' if pago_incompleto else ''
             estado_pago_final = Ticket.EstadoPago.PENDIENTE_PAGO if pago_incompleto else Ticket.EstadoPago.PAGADO
 
             if pago_incompleto:
@@ -576,6 +579,11 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 # Nunca degradar a PENDIENTE un ticket que ya fue confirmado como PAGADO en puerta
                 if existente.estado_pago != Ticket.EstadoPago.PAGADO:
                     existente.estado_pago = estado_pago_final
+                    existente.monto_pagado = monto_abonado
+                    existente.nota_pago = nota_pago_val
+                else:
+                    existente.monto_pagado = existente.monto
+                    existente.nota_pago = ''
                 if existente.estado_pago == Ticket.EstadoPago.PAGADO:
                     existente.qr_payload = existente.qr_payload or generar_token_qr_firmado(existente.token_uuid)
                     existente.pagado_en = existente.pagado_en or ahora
@@ -594,6 +602,8 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                     es_matriculado=es_matriculado,
                     padron_ref=padron_obj,
                     monto=monto_final,
+                    monto_pagado=monto_abonado,
+                    nota_pago=nota_pago_val,
                     metodo_pago=metodo,
                     estado_pago=estado_pago_final,
                     estado_asistencia=Ticket.EstadoAsistencia.FUERA,

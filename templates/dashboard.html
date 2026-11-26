@@ -9,7 +9,7 @@
     <div>
       <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">Panel de Control en Vivo</h1>
       <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
-        Auto-actualización cada 5 segundos · Padrón cargado: <strong id="kpi-padron" class="text-violet-300">{{ total_padron }}</strong> alumnos
+        Auto-actualización cada 5s · Google Sheet conectado en solo lectura
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2.5">
@@ -17,17 +17,9 @@
          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 transition">
         Abrir Escáner QR
       </a>
-      <button type="button" onclick="abrirModalPadron()"
-              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/10 transition">
-        Importar Padrón
-      </button>
       <button id="btn-sync-sheet" type="button" onclick="sincronizarGoogleSheet(false)"
               class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-teal-200 bg-teal-600/25 hover:bg-teal-600/40 border border-teal-400/30 transition">
         🔄 Sincronizar Google Sheet
-      </button>
-      <button type="button" onclick="abrirModalPagados()"
-              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-violet-200 bg-violet-600/30 hover:bg-violet-600/45 border border-violet-400/30 transition">
-        Importar Pagados (Excel)
       </button>
       <a href="{% url 'acceso:exportar_excel' %}"
          class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-night-950 bg-gold-400 hover:bg-gold-500 transition shadow-lg shadow-amber-500/20">
@@ -69,31 +61,34 @@
     </div>
   </div>
 
-  <!-- COLA DE VALIDACIÓN DE PAGOS EN TIEMPO REAL -->
-  <section class="glass-card rounded-3xl p-5 sm:p-6 border border-amber-500/20">
+  <!-- COLA DE VALIDACIÓN DE PAGOS / FALTAN CANCELAR (EN ROJO) -->
+  <section class="glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/30">
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-2.5">
-        <span id="badge-pendientes-pulse" class="w-2.5 h-2.5 rounded-full bg-amber-400 hidden animate-ping"></span>
-        <h2 class="text-base sm:text-lg font-bold text-white">Cola de Pagos Pendientes (Puerta / Caja)</h2>
+        <span id="badge-pendientes-pulse" class="w-2.5 h-2.5 rounded-full bg-rose-500 hidden animate-ping"></span>
+        <h2 class="text-base sm:text-lg font-bold text-rose-200">Faltan Cancelar / Pagos Pendientes</h2>
       </div>
-      <span id="contador-cola" class="text-xs font-mono px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">0 en espera</span>
+      <span id="contador-cola" class="text-xs font-mono px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/40">0 pendientes</span>
     </div>
     <div id="lista-pendientes" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
       <p class="text-xs text-slate-500 col-span-full py-4 text-center">No hay pagos pendientes en este momento.</p>
     </div>
   </section>
 
-  <!-- TABLA GENERAL DE ASISTENTES CON BUSCADOR Y FILTROS -->
+  <!-- TABLA GENERAL DE ASISTENTES CON BUSCADOR, FILTROS Y PAGINACIÓN -->
   <section class="glass-card rounded-3xl p-5 sm:p-6">
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
-      <h2 class="text-base sm:text-lg font-bold text-white">Gestión General de Asistentes</h2>
+      <div>
+        <h2 class="text-base sm:text-lg font-bold text-white">Gestión General de Asistentes</h2>
+        <p id="resumen-paginacion" class="text-xs text-slate-400 mt-0.5">Cargando...</p>
+      </div>
       <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
         <input id="filtro-q" type="search" placeholder="Buscar DNI, nombre o código..."
                class="input-dark rounded-xl px-3.5 py-2 text-xs sm:text-sm w-full sm:w-64">
         <select id="filtro-pago" class="input-dark rounded-xl px-3 py-2 text-xs sm:text-sm">
           <option value="">Todos los pagos</option>
-          <option value="PAGADO">Pagado</option>
-          <option value="PENDIENTE_PAGO">Pendiente</option>
+          <option value="PAGADO">Pagado Completo</option>
+          <option value="PENDIENTE_PAGO">Falta Cancelar / Pendiente</option>
           <option value="ANULADO">Anulado</option>
         </select>
         <select id="filtro-presencia" class="input-dark rounded-xl px-3 py-2 text-xs sm:text-sm">
@@ -108,18 +103,34 @@
       <table class="w-full text-left border-collapse text-xs sm:text-sm">
         <thead>
           <tr class="border-b border-white/10 text-[11px] uppercase tracking-wider text-slate-400">
+            <th class="py-3 px-2 w-12 text-center">N°</th>
             <th class="py-3 px-3">Asistente / DNI</th>
-            <th class="py-3 px-3">Tarifa</th>
-            <th class="py-3 px-3">Pago</th>
+            <th class="py-3 px-3">Pagado / Tarifa</th>
+            <th class="py-3 px-3">Estado Pago</th>
             <th class="py-3 px-3">Presencia</th>
             <th class="py-3 px-3 hidden lg:table-cell">Aprobado</th>
             <th class="py-3 px-3 text-right">Acciones</th>
           </tr>
         </thead>
         <tbody id="tabla-asistentes" class="divide-y divide-white/5">
-          <tr><td colspan="6" class="py-8 text-center text-slate-500">Cargando datos...</td></tr>
+          <tr><td colspan="7" class="py-8 text-center text-slate-500">Cargando datos...</td></tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- Controles de Paginación -->
+    <div id="barra-paginacion" class="mt-5 pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p id="texto-pagina" class="text-xs text-slate-400">Página 1 de 1</p>
+      <div class="flex items-center gap-2">
+        <button id="btn-prev-page" type="button" onclick="cambiarPagina(-1)"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white disabled:opacity-40 disabled:cursor-not-allowed transition">
+          ← Anterior
+        </button>
+        <button id="btn-next-page" type="button" onclick="cambiarPagina(1)"
+                class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/15 text-white disabled:opacity-40 disabled:cursor-not-allowed transition">
+          Siguiente →
+        </button>
+      </div>
     </div>
   </section>
 </div>
@@ -139,61 +150,30 @@
   </div>
 </div>
 
-<!-- MODAL: IMPORTAR PAGADOS (PREVENTA EXCEL) -->
-<div id="modal-pagados" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="glass-card rounded-3xl max-w-md w-full p-6 relative fade-in border border-violet-500/30">
-    <button type="button" onclick="cerrarModal('modal-pagados')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">&times;</button>
-    <h3 class="text-lg font-bold text-white">Importar Pagados (Preventa)</h3>
-    <p class="text-xs text-slate-400 mt-1 mb-4">
-      Sube el Excel (<strong>.xlsx</strong> o <strong>.csv</strong>) con las personas que <strong>ya pagaron</strong>. Se crearán como <strong>PAGADO</strong> y se generará su QR automáticamente para que puedan descargarlo desde <em>Consultar mi QR</em>.
-    </p>
-    <form id="form-pagados" class="space-y-4">
-      {% csrf_token %}
-      <input id="inp-archivo-pagados" type="file" name="archivo" accept=".xlsx,.csv" required
-             class="block w-full text-xs text-slate-300 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer">
-      <button id="btn-subir-pagados" type="submit"
-              class="w-full py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500">
-        Importar y Generar QRs
-      </button>
-    </form>
-  </div>
-</div>
-
-<!-- MODAL: IMPORTAR PADRÓN -->
-<div id="modal-padron" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-  <div class="glass-card rounded-3xl max-w-md w-full p-6 relative fade-in">
-    <button type="button" onclick="cerrarModal('modal-padron')" class="absolute top-4 right-4 text-slate-400 hover:text-white text-xl">&times;</button>
-    <h3 class="text-lg font-bold text-white">Importar Padrón de Matriculados</h3>
-    <p class="text-xs text-slate-400 mt-1 mb-4">
-      Sube un archivo <strong>.csv</strong>, <strong>.xlsx</strong> o <strong>.db</strong> con columnas de Código de Alumno, DNI y Apellidos/Nombres.
-    </p>
-    <form id="form-padron" class="space-y-4">
-      {% csrf_token %}
-      <input id="inp-archivo-padron" type="file" name="archivo" accept=".csv,.xlsx,.db,.sqlite,.sqlite3" required
-             class="block w-full text-xs text-slate-300 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-violet-600 file:text-white hover:file:bg-violet-500 cursor-pointer">
-      <button id="btn-subir-padron" type="submit"
-              class="w-full py-3 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-500 hover:to-fuchsia-500">
-        Cargar al Padrón
-      </button>
-    </form>
-  </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
   let ultimoConteoPendientes = 0;
   let searchTimer = null;
+  let paginaActual = 1;
+  let totalPaginas = 1;
 
-  function abrirModalPadron() { document.getElementById('modal-padron').classList.remove('hidden'); }
-  function abrirModalPagados() { document.getElementById('modal-pagados').classList.remove('hidden'); }
   function cerrarModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+  function cambiarPagina(delta) {
+    const nueva = paginaActual + delta;
+    if (nueva < 1 || nueva > totalPaginas) return;
+    paginaActual = nueva;
+    cargarDashboard();
+  }
 
   async function cargarDashboard() {
     const params = new URLSearchParams({
       q: document.getElementById('filtro-q').value.trim(),
       estado_pago: document.getElementById('filtro-pago').value,
       estado_asistencia: document.getElementById('filtro-presencia').value,
+      page: String(paginaActual),
     });
 
     try {
@@ -211,16 +191,28 @@
       document.getElementById('kpi-aforo').textContent = k.aforo_actual;
       document.getElementById('kpi-salidas').textContent = k.total_salidas;
       document.getElementById('kpi-pendientes').textContent = k.total_pendientes;
-      document.getElementById('kpi-padron').textContent = k.total_padron;
-      document.getElementById('contador-cola').textContent = `${k.total_pendientes} en espera`;
+      document.getElementById('contador-cola').textContent = `${k.total_pendientes} pendientes`;
 
       const pulse = document.getElementById('badge-pendientes-pulse');
       pulse.classList.toggle('hidden', k.total_pendientes === 0);
 
       if (k.total_pendientes > ultimoConteoPendientes) {
-        showToast(`¡Nueva solicitud de pago en puerta! (${k.total_pendientes} pendientes)`, 'warning');
+        showToast(`¡Hay ${k.total_pendientes} pagos pendientes / incompletos!`, 'warning');
       }
       ultimoConteoPendientes = k.total_pendientes;
+
+      // Actualizar paginación
+      if (data.paginacion) {
+        const p = data.paginacion;
+        paginaActual = p.page;
+        totalPaginas = Math.max(1, p.total_pages);
+        document.getElementById('resumen-paginacion').textContent = p.total_items > 0
+          ? `Mostrando ${p.start_index}–${p.end_index} de ${p.total_items} asistentes`
+          : 'Sin asistentes registrados';
+        document.getElementById('texto-pagina').textContent = `Página ${p.page} de ${totalPaginas}`;
+        document.getElementById('btn-prev-page').disabled = !p.has_previous;
+        document.getElementById('btn-next-page').disabled = !p.has_next;
+      }
 
       renderPendientes(data.pendientes);
       renderTabla(data.asistentes);
@@ -233,27 +225,27 @@
       cont.innerHTML = '<p class="text-xs text-slate-500 col-span-full py-4 text-center">No hay pagos pendientes en este momento.</p>';
       return;
     }
-    cont.innerHTML = lista.map(t => `
-      <div class="rounded-2xl bg-night-950/80 border border-amber-500/25 p-4 flex flex-col justify-between gap-3">
+    cont.innerHTML = lista.map((t, idx) => `
+      <div class="rounded-2xl bg-rose-950/45 border border-rose-500/45 p-4 flex flex-col justify-between gap-3">
         <div>
           <div class="flex items-start justify-between gap-2">
-            <p class="text-sm font-bold text-white leading-snug">${escapeHtml(t.apellidos_nombres)}</p>
-            <span class="font-mono text-base font-extrabold text-gold-400 shrink-0">S/ ${escapeHtml(t.monto)}</span>
+            <p class="text-sm font-bold text-white leading-snug"><span class="font-mono text-rose-300 mr-1">#${idx + 1}</span> ${escapeHtml(t.apellidos_nombres)}</p>
+            <span class="font-mono text-sm font-extrabold text-rose-300 shrink-0">Falta S/ ${escapeHtml(t.saldo_pendiente)}</span>
           </div>
-          <p class="font-mono text-[11px] text-slate-400 mt-1">
-            DNI ${escapeHtml(t.dni)} · ${escapeHtml(t.codigo_alumno)} · ${escapeHtml(t.creado_en)}
+          <p class="font-mono text-[11px] text-rose-200/80 mt-1">
+            DNI ${escapeHtml(t.dni)} · ${escapeHtml(t.codigo_alumno)}
           </p>
-          <span class="inline-block mt-2 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/25">
-            ${escapeHtml(t.metodo_pago_display)} · ${t.es_matriculado ? 'Matriculado' : 'Externo'}
-          </span>
+          <p class="text-xs font-semibold text-rose-300 mt-1.5">
+            Abonó S/ ${escapeHtml(t.monto_pagado)} de S/ ${escapeHtml(t.monto)} (${escapeHtml(t.metodo_pago_display)})
+          </p>
         </div>
         <div class="flex gap-2">
           <button type="button" onclick="confirmarPago(${t.id})"
                   class="flex-1 py-2.5 rounded-xl text-xs font-bold text-night-950 bg-emerald-400 hover:bg-emerald-300 transition">
-            ✓ Confirmar Pago
+            ✓ Completar Pago (S/ ${escapeHtml(t.monto)})
           </button>
           <button type="button" onclick="anularTicket(${t.id})"
-                  class="px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition">
+                  class="px-3 py-2.5 rounded-xl text-xs font-semibold text-rose-200 bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/30 transition">
             Anular
           </button>
         </div>
@@ -264,28 +256,32 @@
   function renderTabla(lista) {
     const tbody = document.getElementById('tabla-asistentes');
     if (!lista.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-500">Sin resultados para los filtros seleccionados.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">Sin resultados para los filtros seleccionados.</td></tr>';
       return;
     }
     tbody.innerHTML = lista.map(t => {
+      const esPendiente = t.estado_pago === 'PENDIENTE_PAGO';
+      const rowBg = esPendiente ? 'bg-rose-950/35 hover:bg-rose-950/50' : 'hover:bg-white/[0.02]';
+
       const badgePago = t.estado_pago === 'PAGADO'
         ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Pagado</span>'
-        : t.estado_pago === 'PENDIENTE_PAGO'
-          ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pendiente</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">Anulado</span>';
+        : esPendiente
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500/25 text-rose-200 border border-rose-500/50">FALTA S/ ${escapeHtml(t.saldo_pendiente)}</span>`
+          : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-700/60 text-slate-300">Anulado</span>';
 
       const badgePresencia = t.estado_asistencia === 'INGRESADO'
         ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200">● Dentro</span>'
         : '<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-700/60 text-slate-300">○ Fuera</span>';
 
       return `
-        <tr class="hover:bg-white/[0.02] transition">
+        <tr class="${rowBg} transition">
+          <td class="py-3 px-2 text-center font-mono text-xs font-bold ${esPendiente ? 'text-rose-300' : 'text-slate-400'}">${t.numero}</td>
           <td class="py-3 px-3">
-            <p class="font-semibold text-white">${escapeHtml(t.apellidos_nombres)}</p>
+            <p class="font-semibold ${esPendiente ? 'text-rose-100' : 'text-white'}">${escapeHtml(t.apellidos_nombres)}</p>
             <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)}</p>
           </td>
           <td class="py-3 px-3">
-            <p class="font-mono font-bold text-gold-400">S/ ${escapeHtml(t.monto)}</p>
+            <p class="font-mono font-bold ${esPendiente ? 'text-rose-300' : 'text-gold-400'}">S/ ${escapeHtml(t.monto_pagado)} <span class="text-[10px] font-normal text-slate-400">/ ${escapeHtml(t.monto)}</span></p>
             <p class="text-[11px] text-slate-400">${escapeHtml(t.metodo_pago_display)}</p>
           </td>
           <td class="py-3 px-3">${badgePago}</td>
@@ -297,7 +293,7 @@
             ${escapeHtml(t.aprobado_por)}<br><span class="text-[10px]">${escapeHtml(t.pagado_en)}</span>
           </td>
           <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
-            ${t.estado_pago === 'PENDIENTE_PAGO' ? `<button onclick="confirmarPago(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30">Confirmar</button>` : ''}
+            ${esPendiente ? `<button onclick="confirmarPago(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30">Confirmar</button>` : ''}
             ${t.estado_pago === 'PAGADO' ? `<button onclick="verQrAdmin(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-violet-500/20 text-violet-200 hover:bg-violet-500/30">Ver QR</button>` : ''}
             ${t.estado_pago !== 'ANULADO' ? `<button onclick="anularTicket(${t.id})" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 hover:bg-rose-500/25">Anular</button>` : ''}
           </td>
@@ -359,73 +355,13 @@
     }
   }
 
-  // Importación de Pagados (Preventa Excel)
-  document.getElementById('form-pagados').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btn-subir-pagados');
-    btn.disabled = true;
-    btn.textContent = 'Importando y generando QRs...';
-    const fd = new FormData(e.target);
-    try {
-      const res = await fetch("{% url 'acceso:importar_pagados' %}", {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCsrfToken() },
-        body: fd,
-      });
-      const data = await res.json();
-      if (data.ok) {
-        showToast(data.mensaje, 'success');
-        cerrarModal('modal-pagados');
-        e.target.reset();
-        cargarDashboard();
-      } else {
-        showToast(data.mensaje || 'Error al importar el Excel de pagados.', 'error');
-      }
-    } catch (_) {
-      showToast('Error de conexión al subir pagados.', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Importar y Generar QRs';
-    }
-  });
-
-  // Importación de Padrón
-  document.getElementById('form-padron').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('btn-subir-padron');
-    btn.disabled = true;
-    btn.textContent = 'Importando...';
-    const fd = new FormData(e.target);
-    try {
-      const res = await fetch("{% url 'acceso:importar_padron' %}", {
-        method: 'POST',
-        headers: { 'X-CSRFToken': getCsrfToken() },
-        body: fd,
-      });
-      const data = await res.json();
-      if (data.ok) {
-        showToast(data.mensaje, 'success');
-        cerrarModal('modal-padron');
-        e.target.reset();
-        cargarDashboard();
-      } else {
-        showToast(data.mensaje || 'Error al importar el archivo.', 'error');
-      }
-    } catch (_) {
-      showToast('Error de conexión al subir padrón.', 'error');
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Cargar al Padrón';
-    }
-  });
-
-  // Filtros en vivo
+  // Filtros en vivo (reinician a página 1)
   document.getElementById('filtro-q').addEventListener('input', () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(cargarDashboard, 250);
+    searchTimer = setTimeout(() => { paginaActual = 1; cargarDashboard(); }, 250);
   });
-  document.getElementById('filtro-pago').addEventListener('change', cargarDashboard);
-  document.getElementById('filtro-presencia').addEventListener('change', cargarDashboard);
+  document.getElementById('filtro-pago').addEventListener('change', () => { paginaActual = 1; cargarDashboard(); });
+  document.getElementById('filtro-presencia').addEventListener('change', () => { paginaActual = 1; cargarDashboard(); });
 
   async function sincronizarGoogleSheet(silencioso = false) {
     const btn = document.getElementById('btn-sync-sheet');
