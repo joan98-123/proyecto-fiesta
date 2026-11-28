@@ -82,6 +82,8 @@ def _serializar_ticket_publico(request, ticket: Ticket) -> dict:
         'es_matriculado': ticket.es_matriculado,
         'tarifa_etiqueta': 'Alumno Matriculado' if ticket.es_matriculado else 'Externo / No Matriculado',
         'monto': f'{ticket.monto:.2f}',
+        'monto_pagado': f'{ticket.monto_pagado:.2f}',
+        'saldo_pendiente': f'{max(ticket.monto - ticket.monto_pagado, Decimal("0.00")):.2f}',
         'metodo_pago': ticket.metodo_pago,
         'metodo_pago_display': ticket.get_metodo_pago_display(),
         'estado_pago': ticket.estado_pago,
@@ -221,8 +223,8 @@ def api_estado_ticket(request, token_uuid):
 @require_POST
 def api_consultar_ticket(request):
     """
-    Permite al estudiante consultar el estado de su entrada y recuperar su QR
-    ingresando DNI + Código de Alumno o Primer Apellido.
+    Permite al asistente consultar su pase y descargar su QR ingresando
+    ÚNICAMENTE su DNI (8 dígitos) o su Código de Alumno (10 dígitos).
     """
     if _rate_limit_excedido(f'rl_consultar:{_client_ip(request)}', limite=30, ventana_seg=300):
         return JsonResponse(
@@ -230,44 +232,40 @@ def api_consultar_ticket(request):
             status=429,
         )
     data = _parse_json_body(request)
-    # Compatibilidad si algún cliente envía 'codigo_o_celular'
-    if 'codigo_o_apellido' not in data and 'codigo_o_celular' in data:
-        data['codigo_o_apellido'] = data['codigo_o_celular']
+    if 'identificador' not in data and 'dni' in data:
+        data['identificador'] = data['dni']
+
     form = ConsultaTicketForm(data)
     if not form.is_valid():
-        return JsonResponse({'ok': False, 'errores': form.errors}, status=400)
-
-    dni = form.cleaned_data['dni']
-    clave_raw = (data.get('codigo_o_apellido') or '').strip()
-    clave = form.cleaned_data['codigo_o_apellido']
-
-    filtro_verificacion = Q(codigo_alumno__iexact=clave)
-    if len(clave_raw) >= 3:
-        filtro_verificacion |= Q(apellidos_nombres__icontains=clave_raw)
-
-    ticket = (
-        Ticket.objects.filter(
-            dni=dni,
-            estado_pago__in=[Ticket.EstadoPago.PENDIENTE_PAGO, Ticket.EstadoPago.PAGADO],
+        return JsonResponse(
+            {'ok': False, 'mensaje': 'Ingresa tu DNI (8 dígitos) o tu Código de Alumno (10 dígitos).', 'errores': form.errors},
+            status=400,
         )
-        .filter(filtro_verificacion)
-        .first()
-    )
 
-    # Si aún no está en BD y hay Google Sheet configurado, sincronizar en solo lectura (máx 1 vez cada 30s)
+    ident = form.cleaned_data['identificador']
+    ident_num = normalizar_dni(ident)
+
+    def _buscar():
+        filtro = Q(dni__iexact=ident) | Q(codigo_alumno__iexact=ident)
+        if ident_num:
+            filtro |= Q(dni=ident_num) | Q(codigo_alumno=ident_num)
+        return (
+            Ticket.objects.filter(
+                estado_pago__in=[Ticket.EstadoPago.PENDIENTE_PAGO, Ticket.EstadoPago.PAGADO],
+            )
+            .filter(filtro)
+            .first()
+        )
+
+    ticket = _buscar()
+
+    # Si aún no está en BD y hay Google Sheet configurado, sincronizar en solo lectura (máx 1 vez cada 20s)
     if not ticket and getattr(settings, 'GOOGLE_SHEET_CSV_URL', ''):
         if not cache.get('gsheet_autosync_lock'):
-            cache.set('gsheet_autosync_lock', True, timeout=30)
+            cache.set('gsheet_autosync_lock', True, timeout=20)
             try:
                 sincronizar_google_sheet_solo_lectura(operador=None)
-                ticket = (
-                    Ticket.objects.filter(
-                        dni=dni,
-                        estado_pago__in=[Ticket.EstadoPago.PENDIENTE_PAGO, Ticket.EstadoPago.PAGADO],
-                    )
-                    .filter(filtro_verificacion)
-                    .first()
-                )
+                ticket = _buscar()
             except Exception:
                 pass
 
@@ -275,7 +273,7 @@ def api_consultar_ticket(request):
         return JsonResponse(
             {
                 'ok': False,
-                'mensaje': 'No encontramos una entrada activa con esos datos. Verifica tu DNI y tu Código de Alumno o Apellido.',
+                'mensaje': 'No encontramos una entrada registrada con ese DNI o Código de Alumno. Verifica que esté bien escrito.',
             },
             status=404,
         )

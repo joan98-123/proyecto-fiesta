@@ -56,19 +56,12 @@ class RegistroTicketForm(forms.Form):
 
 
 class ConsultaTicketForm(forms.Form):
-    dni = forms.CharField(max_length=8, required=True)
-    codigo_o_apellido = forms.CharField(max_length=30, required=True)
+    identificador = forms.CharField(max_length=30, required=True)
 
-    def clean_dni(self):
-        val = normalizar_dni(self.cleaned_data.get('dni', ''))
-        if not re.match(r'^\d{8}$', val):
-            raise forms.ValidationError('El DNI debe tener 8 dígitos numéricos.')
-        return val
-
-    def clean_codigo_o_apellido(self):
-        val = normalizar_codigo(self.cleaned_data.get('codigo_o_apellido', ''))
-        if len(val) < 3:
-            raise forms.ValidationError('Ingresa tu Código de Alumno (10 dígitos) o tu Primer Apellido.')
+    def clean_identificador(self):
+        val = normalizar_codigo(self.cleaned_data.get('identificador', ''))
+        if len(val) < 6:
+            raise forms.ValidationError('Ingresa tu DNI (8 dígitos) o tu Código de Alumno (10 dígitos).')
         return val
 
 

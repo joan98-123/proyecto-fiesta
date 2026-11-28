@@ -192,14 +192,23 @@ class FiestaControlAccesoTests(TestCase):
         self.assertEqual(t_ext.celular, '')
         self.assertIsNotNone(t_ext.qr_payload)
 
-        # Consulta pública con DNI + Apellido (sin tener celular ni código)
+        # Consulta pública con un solo campo (DNI o Código de Alumno)
         c_res = self.client.post(
             reverse('acceso:api_consultar_ticket'),
-            json.dumps({'dni': '78888888', 'codigo_o_celular': 'LOPEZ'}),
+            json.dumps({'identificador': '78888888'}),
             content_type='application/json',
         )
         self.assertEqual(c_res.status_code, 200)
         self.assertIsNotNone(c_res.json()['ticket']['qr_base64'])
+
+        # También funciona consultando solo por Código de Alumno
+        c_cod = self.client.post(
+            reverse('acceso:api_consultar_ticket'),
+            json.dumps({'identificador': '20210001'}),
+            content_type='application/json',
+        )
+        self.assertEqual(c_cod.status_code, 200)
+        self.assertEqual(c_cod.json()['ticket']['dni'], '71234561')
 
         # Pase digital compartible accesible por UUID
         p_res = self.client.get(reverse('acceso:pase_digital', args=[t_ext.token_uuid]))
