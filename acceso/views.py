@@ -843,3 +843,41 @@ def exportar_reporte_view(request):
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     response['Cache-Control'] = 'no-store'
     return response
+
+
+# ==============================================================================
+# RULETA DE SORTEO OFICIAL (SOLO MATRICULADOS CON N° DE TICKET)
+# ==============================================================================
+@login_required
+@require_GET
+def sorteo_view(request):
+    """Vista dedicada para el Gran Sorteo en pantalla completa / proyector."""
+    return render(request, 'sorteo.html')
+
+
+@login_required
+@require_GET
+def api_sorteo_tickets(request):
+    """Retorna todos los tickets de sorteo (matriculados pagados) para la ruleta."""
+    solo_presentes = (request.GET.get('solo_presentes') or '').strip().lower() in ('1', 'true', 'si')
+    qs = (
+        Ticket.objects.filter(estado_pago=Ticket.EstadoPago.PAGADO)
+        .exclude(numero_sorteo__isnull=True)
+        .exclude(numero_sorteo='')
+        .order_by('numero_sorteo')
+    )
+    if solo_presentes:
+        qs = qs.filter(estado_asistencia=Ticket.EstadoAsistencia.INGRESADO)
+
+    tickets = [
+        {
+            'id': t.id,
+            'numero_sorteo': t.numero_sorteo,
+            'apellidos_nombres': t.apellidos_nombres,
+            'dni': t.dni,
+            'codigo_alumno': t.codigo_alumno or '-',
+            'presente': t.estado_asistencia == Ticket.EstadoAsistencia.INGRESADO,
+        }
+        for t in qs
+    ]
+    return JsonResponse({'ok': True, 'total': len(tickets), 'tickets': tickets})

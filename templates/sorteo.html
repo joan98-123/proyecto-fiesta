@@ -1,0 +1,438 @@
+{% extends 'base.html' %}
+{% block title %}Gran Sorteo Oficial — {{ EVENTO_NOMBRE }}{% endblock %}
+
+{% block content %}
+<div class="space-y-6 fade-in">
+
+  <!-- Encabezado del Sorteo -->
+  <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div>
+      <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest bg-amber-500/15 text-gold-400 border border-gold-400/35 mb-2">
+        🎟️ Gran Sorteo Oficial · Solo Matriculados
+      </span>
+      <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight bg-gradient-to-r from-white via-amber-100 to-gold-400 bg-clip-text text-transparent">
+        Ruleta de Tickets — {{ EVENTO_NOMBRE }}
+      </h1>
+    </div>
+
+    <!-- Controles de filtro y recarga -->
+    <div class="flex flex-wrap items-center gap-3">
+      <label class="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl glass-card cursor-pointer select-none">
+        <input id="chk-presentes" type="checkbox" onchange="cargarTickets()" class="w-4 h-4 accent-emerald-400 rounded">
+        <span class="text-xs sm:text-sm font-semibold text-slate-200">Solo presentes (INGRESADO)</span>
+      </label>
+      <button type="button" onclick="cargarTickets()"
+              class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-slate-200 bg-white/10 hover:bg-white/15 border border-white/10 transition">
+        🔄 Actualizar Lista
+      </button>
+    </div>
+  </div>
+
+  <!-- Layout principal: Ruleta gigante a la izquierda + Lista de Tickets y Ganadores a la derecha -->
+  <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+    <!-- COLUMNA IZQUIERDA: RULETA INTERACTIVA -->
+    <div class="xl:col-span-7 glass-card rounded-3xl p-5 sm:p-8 flex flex-col items-center relative overflow-hidden">
+      <div class="flex items-center justify-between w-full mb-4">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Participando en ruleta: <strong id="count-participantes" class="text-gold-400 font-mono text-sm">0</strong> tickets
+        </span>
+        <span id="live-ticker" class="font-mono text-lg sm:text-xl font-extrabold text-gold-400 px-3 py-1 rounded-xl bg-amber-500/10 border border-gold-400/30">
+          #---
+        </span>
+      </div>
+
+      <!-- Contenedor de la Ruleta + Puntero Dorado -->
+      <div class="relative flex items-center justify-center my-2 w-full max-w-[520px] aspect-square">
+        <!-- Puntero superior -->
+        <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_6px_12px_rgba(245,196,81,0.65)]">
+          <svg width="46" height="46" viewBox="0 0 46 46" fill="none">
+            <polygon points="23,44 6,6 40,6" fill="#F5C451" stroke="#0A0F1C" stroke-width="3.5" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <canvas id="wheel-canvas" width="560" height="560" class="w-full h-full rounded-full shadow-[0_0_60px_rgba(124,58,237,0.28)]"></canvas>
+
+        <!-- Botón central decorativo -->
+        <button id="btn-center-spin" type="button" onclick="girarRuleta()"
+                class="absolute z-10 w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-amber-300 via-gold-400 to-amber-600 text-night-950 font-extrabold text-xs sm:text-sm uppercase tracking-wider shadow-[0_0_30px_rgba(245,196,81,0.6)] border-4 border-night-950 hover:scale-105 active:scale-95 transition flex items-center justify-center">
+          GIRAR
+        </button>
+      </div>
+
+      <!-- Botón principal grande -->
+      <button id="btn-spin-main" type="button" onclick="girarRuleta()"
+              class="mt-6 w-full max-w-md py-4 px-6 rounded-2xl font-extrabold text-lg tracking-wide text-night-950 bg-gradient-to-r from-amber-300 via-gold-400 to-amber-500 hover:from-amber-200 hover:to-gold-400 shadow-xl shadow-amber-500/25 transition active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed">
+        🎰 GIRAR RULETA
+      </button>
+    </div>
+
+    <!-- COLUMNA DERECHA: GANADORES + TODOS LOS TICKETS -->
+    <div class="xl:col-span-5 space-y-6">
+
+      <!-- Historial de Ganadores -->
+      <section class="glass-card rounded-3xl p-5 border border-gold-400/25">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-base font-bold text-gold-400">🏆 Ganadores del Sorteo</h2>
+          <button type="button" onclick="reiniciarGanadores()" class="text-xs text-slate-400 hover:text-white underline">
+            Restaurar todos
+          </button>
+        </div>
+        <div id="lista-ganadores" class="space-y-2 max-h-56 overflow-y-auto pr-1">
+          <p class="text-xs text-slate-500 text-center py-3">Aún no se ha girado la ruleta.</p>
+        </div>
+      </section>
+
+      <!-- Todos los Tickets Participantes -->
+      <section class="glass-card rounded-3xl p-5">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h2 class="text-base font-bold text-white">🎟️ Todos los Tickets (<span id="count-lista">0</span>)</h2>
+          <input id="buscar-ticket" type="search" oninput="renderListaTickets()" placeholder="Buscar # o nombre..."
+                 class="input-dark rounded-xl px-3 py-1.5 text-xs w-44">
+        </div>
+        <div id="grid-tickets" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[420px] overflow-y-auto pr-1">
+          <p class="text-xs text-slate-500 col-span-full text-center py-4">Cargando tickets...</p>
+        </div>
+      </section>
+
+    </div>
+  </div>
+</div>
+
+<!-- MODAL DE CELEBRACIÓN DEL GANADOR -->
+<div id="modal-ganador" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+  <canvas id="confetti-canvas" class="fixed inset-0 pointer-events-none z-40"></canvas>
+  <div class="relative z-50 glass-card rounded-3xl max-w-lg w-full p-7 sm:p-9 text-center border-2 border-gold-400 shadow-[0_0_80px_rgba(245,196,81,0.35)] fade-in">
+    <span class="inline-block px-4 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-widest bg-amber-500/20 text-gold-400 border border-gold-400/50">
+      🎉 ¡TENEMOS GANADOR! 🎉
+    </span>
+
+    <div class="my-5 py-4 rounded-2xl bg-amber-500/15 border-2 border-gold-400/70">
+      <p class="text-xs uppercase tracking-widest text-amber-200 font-bold">TICKET GANADOR</p>
+      <p id="win-numero" class="font-mono text-6xl sm:text-7xl font-extrabold text-gold-400 tracking-widest mt-1">#000</p>
+    </div>
+
+    <h3 id="win-nombre" class="text-xl sm:text-2xl font-extrabold text-white uppercase leading-snug"></h3>
+    <p id="win-datos" class="font-mono text-sm text-slate-300 mt-1.5"></p>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-7">
+      <button type="button" onclick="confirmarGanador(true)"
+              class="py-3.5 px-4 rounded-xl font-bold text-sm text-night-950 bg-gold-400 hover:bg-amber-300 transition shadow-lg">
+        ✓ Guardar y Quitar de Ruleta
+      </button>
+      <button type="button" onclick="confirmarGanador(false)"
+              class="py-3.5 px-4 rounded-xl font-bold text-sm text-white bg-white/10 hover:bg-white/15 border border-white/15 transition">
+        Cerrar sin Quitar
+      </button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  let todosTickets = [];
+  let ticketsActivos = [];
+  let ganadores = [];
+  let ganadorActual = null;
+  let anguloActual = 0;
+  let girando = false;
+  let ultimoIndiceTick = -1;
+
+  const COLORES = [
+    '#7C3AED', '#0EA5E9', '#10B981', '#D946EF',
+    '#F59E0B', '#6366F1', '#14B8A6', '#EC4899'
+  ];
+
+  // Sonido corto tipo "tick" de ruleta con Web Audio API
+  let audioCtx = null;
+  function playTick() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 720;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + 0.045);
+    } catch (_) {}
+  }
+
+  function playFanfare() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        const start = audioCtx.currentTime + i * 0.11;
+        gain.gain.setValueAtTime(0.14, start);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(start);
+        osc.stop(start + 0.46);
+      });
+    } catch (_) {}
+  }
+
+  async function cargarTickets() {
+    const soloPresentes = document.getElementById('chk-presentes').checked ? '1' : '0';
+    try {
+      const res = await fetch(`{% url 'acceso:api_sorteo_tickets' %}?solo_presentes=${soloPresentes}`);
+      const data = await res.json();
+      if (!data.ok) return;
+      todosTickets = data.tickets || [];
+      const idsGanadores = new Set(ganadores.map(g => g.id));
+      ticketsActivos = todosTickets.filter(t => !idsGanadores.has(t.id));
+      actualizarUI();
+    } catch (_) {
+      showToast('No se pudieron cargar los tickets del sorteo.', 'error');
+    }
+  }
+
+  function actualizarUI() {
+    document.getElementById('count-participantes').textContent = ticketsActivos.length;
+    document.getElementById('count-lista').textContent = ticketsActivos.length;
+    document.getElementById('btn-spin-main').disabled = ticketsActivos.length === 0 || girando;
+    dibujarRuleta();
+    renderListaTickets();
+    renderGanadores();
+  }
+
+  function dibujarRuleta() {
+    const canvas = document.getElementById('wheel-canvas');
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width;
+    const H = canvas.height;
+    const cx = W / 2;
+    const cy = H / 2;
+    const radio = W / 2 - 12;
+
+    ctx.clearRect(0, 0, W, H);
+
+    // Anillo exterior dorado
+    ctx.beginPath();
+    ctx.arc(cx, cy, radio + 6, 0, Math.PI * 2);
+    ctx.fillStyle = '#0F172A';
+    ctx.fill();
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#F5C451';
+    ctx.stroke();
+
+    const n = ticketsActivos.length;
+    if (n === 0) {
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = 'bold 20px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Sin tickets disponibles', cx, cy);
+      return;
+    }
+
+    const paso = (Math.PI * 2) / n;
+    const mostrarTexto = n <= 90;
+    const pasoEtiqueta = n > 90 ? Math.ceil(n / 45) : 1;
+
+    for (let i = 0; i < n; i++) {
+      const start = anguloActual + i * paso;
+      const end = start + paso;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radio, start, end);
+      ctx.closePath();
+      ctx.fillStyle = COLORES[i % COLORES.length];
+      ctx.fill();
+
+      if (n <= 120) {
+        ctx.strokeStyle = 'rgba(5, 7, 13, 0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      if (mostrarTexto || i % pasoEtiqueta === 0) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + paso / 2);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = n > 60 ? 'bold 11px JetBrains Mono, monospace' : 'bold 14px JetBrains Mono, monospace';
+        ctx.fillText(`#${ticketsActivos[i].numero_sorteo}`, radio - 14, 4);
+        ctx.restore();
+      }
+    }
+  }
+
+  function indiceBajoPuntero(angulo) {
+    const n = ticketsActivos.length;
+    if (n === 0) return -1;
+    // El puntero está arriba (-Math.PI / 2 = 3*Math.PI/2)
+    const paso = (Math.PI * 2) / n;
+    const norm = (((-Math.PI / 2 - angulo) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    return Math.floor(norm / paso) % n;
+  }
+
+  function girarRuleta() {
+    if (girando || ticketsActivos.length === 0) return;
+    girando = true;
+    document.getElementById('btn-spin-main').disabled = true;
+
+    // Selección criptográficamente justa del índice ganador
+    const buf = new Uint32Array(1);
+    window.crypto.getRandomValues(buf);
+    const idxGanador = buf[0] % ticketsActivos.length;
+
+    const n = ticketsActivos.length;
+    const paso = (Math.PI * 2) / n;
+    // Ángulo final exacto para que el centro del segmento idxGanador quede bajo el puntero (-PI/2)
+    const centroSegmento = idxGanador * paso + paso / 2;
+    const vueltasExtra = (7 + (buf[0] % 4)) * Math.PI * 2;
+    const anguloObjetivoBase = -Math.PI / 2 - centroSegmento;
+    const delta = (((anguloObjetivoBase - anguloActual) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    const anguloInicio = anguloActual;
+    const distanciaTotal = vueltasExtra + delta;
+
+    const duracion = 6200; // 6.2 segundos de suspenso suave
+    const inicioTs = performance.now();
+
+    function frame(ahora) {
+      const t = Math.min((ahora - inicioTs) / duracion, 1);
+      // Ease-out quintic (desaceleración realista)
+      const ease = 1 - Math.pow(1 - t, 5);
+      anguloActual = anguloInicio + distanciaTotal * ease;
+
+      dibujarRuleta();
+
+      const idxActual = indiceBajoPuntero(anguloActual);
+      if (idxActual !== ultimoIndiceTick && idxActual >= 0) {
+        ultimoIndiceTick = idxActual;
+        document.getElementById('live-ticker').textContent = `#${ticketsActivos[idxActual].numero_sorteo}`;
+        playTick();
+      }
+
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        girando = false;
+        const winIdx = indiceBajoPuntero(anguloActual);
+        ganadorActual = ticketsActivos[winIdx];
+        document.getElementById('live-ticker').textContent = `#${ganadorActual.numero_sorteo}`;
+        mostrarModalGanador(ganadorActual);
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function mostrarModalGanador(ticket) {
+    document.getElementById('win-numero').textContent = `#${ticket.numero_sorteo}`;
+    document.getElementById('win-nombre').textContent = ticket.apellidos_nombres;
+    document.getElementById('win-datos').textContent = `DNI ${ticket.dni} · Cód: ${ticket.codigo_alumno}`;
+    document.getElementById('modal-ganador').classList.remove('hidden');
+    playFanfare();
+    lanzarConfeti();
+  }
+
+  function confirmarGanador(quitarDeRuleta) {
+    if (quitarDeRuleta && ganadorActual) {
+      ganadores.unshift(ganadorActual);
+      ticketsActivos = ticketsActivos.filter(t => t.id !== ganadorActual.id);
+    }
+    ganadorActual = null;
+    document.getElementById('modal-ganador').classList.add('hidden');
+    actualizarUI();
+  }
+
+  function reiniciarGanadores() {
+    if (!ganadores.length) return;
+    if (!confirm('¿Deseas restaurar todos los tickets a la ruleta?')) return;
+    ganadores = [];
+    ticketsActivos = [...todosTickets];
+    actualizarUI();
+  }
+
+  function renderGanadores() {
+    const cont = document.getElementById('lista-ganadores');
+    if (!ganadores.length) {
+      cont.innerHTML = '<p class="text-xs text-slate-500 text-center py-3">Aún no se ha girado la ruleta.</p>';
+      return;
+    }
+    cont.innerHTML = ganadores.map((g, i) => `
+      <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-amber-500/10 border border-gold-400/30">
+        <div>
+          <p class="text-xs font-bold text-white">${escapeHtml(g.apellidos_nombres)}</p>
+          <p class="font-mono text-[10px] text-slate-400">Premio #${ganadores.length - i} · DNI ${escapeHtml(g.dni)}</p>
+        </div>
+        <span class="font-mono text-base font-extrabold text-gold-400 shrink-0">#${escapeHtml(g.numero_sorteo)}</span>
+      </div>
+    `).join('');
+  }
+
+  function renderListaTickets() {
+    const q = (document.getElementById('buscar-ticket').value || '').trim().toLowerCase().replace(/^#/, '');
+    const cont = document.getElementById('grid-tickets');
+    const filtrados = q
+      ? ticketsActivos.filter(t =>
+          t.numero_sorteo.includes(q) ||
+          t.apellidos_nombres.toLowerCase().includes(q) ||
+          t.dni.includes(q)
+        )
+      : ticketsActivos;
+
+    if (!filtrados.length) {
+      cont.innerHTML = '<p class="text-xs text-slate-500 col-span-full text-center py-4">Sin tickets que coincidan.</p>';
+      return;
+    }
+    cont.innerHTML = filtrados.map(t => `
+      <div class="flex items-center gap-2.5 p-2 rounded-xl bg-night-950/70 border border-white/5">
+        <span class="font-mono text-xs font-extrabold text-gold-400 bg-amber-500/15 border border-gold-400/30 px-2 py-1 rounded-lg shrink-0">#${escapeHtml(t.numero_sorteo)}</span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-white truncate">${escapeHtml(t.apellidos_nombres)}</p>
+          <p class="font-mono text-[10px] text-slate-500">${escapeHtml(t.dni)} ${t.presente ? '· 🟢 Dentro' : ''}</p>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function lanzarConfeti() {
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const piezas = Array.from({ length: 120 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 200,
+      r: 4 + Math.random() * 6,
+      vx: (Math.random() - 0.5) * 6,
+      vy: 3 + Math.random() * 5,
+      color: COLORES[Math.floor(Math.random() * COLORES.length)],
+      rot: Math.random() * 360,
+    }));
+    let frames = 0;
+    function anim() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      piezas.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += 6;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rot * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 1.4);
+        ctx.restore();
+      });
+      frames++;
+      if (frames < 140) requestAnimationFrame(anim);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    anim();
+  }
+
+  cargarTickets();
+</script>
+{% endblock %}

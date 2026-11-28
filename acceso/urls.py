@@ -27,6 +27,9 @@ urlpatterns = [
     path('panel/escaner/', views.escaner_view, name='escaner'),
     path('panel/api/escaner/procesar/', views.api_procesar_escaneo, name='api_procesar_escaneo'),
 
+    path('panel/sorteo/', views.sorteo_view, name='sorteo'),
+    path('panel/api/sorteo/tickets/', views.api_sorteo_tickets, name='api_sorteo_tickets'),
+
     path('panel/importar-padron/', views.importar_padron_view, name='importar_padron'),
     path('panel/importar-pagados/', views.importar_pagados_view, name='importar_pagados'),
     path('panel/api/sincronizar-sheet/', views.api_sincronizar_sheet, name='api_sincronizar_sheet'),

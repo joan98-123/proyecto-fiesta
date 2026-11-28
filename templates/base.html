@@ -121,6 +121,10 @@
              class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition {% if request.resolver_match.url_name == 'escaner' %}bg-emerald-600/30 text-emerald-200 border border-emerald-500/40{% else %}text-slate-300 hover:bg-white/5{% endif %}">
             Escáner QR
           </a>
+          <a href="{% url 'acceso:sorteo' %}" target="_blank" rel="noopener noreferrer"
+             class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition {% if request.resolver_match.url_name == 'sorteo' %}bg-amber-500/30 text-gold-400 border border-gold-400/50{% else %}text-gold-400 hover:bg-amber-500/15 border border-gold-400/25{% endif %}">
+            🎰 Sorteo
+          </a>
           <form method="post" action="{% url 'acceso:staff_logout' %}" class="inline">
             {% csrf_token %}
             <button type="submit"
