@@ -92,6 +92,8 @@ def generar_token_qr_firmado(token_uuid: uuid.UUID) -> str:
 def verificar_token_qr_firmado(payload: str):
     """
     Valida formato y firma HMAC-SHA256 en tiempo constante.
+    Soporta clave principal (QR_SIGNING_KEY) y clave adicional de transición
+    (QR_LEGACY_SIGNING_KEY) para no invalidar QRs ya descargados por los asistentes.
     Retorna uuid.UUID si es auténtico, o None si fue alterado o es inválido.
     """
     if not payload or not isinstance(payload, str):
@@ -103,9 +105,23 @@ def verificar_token_qr_firmado(payload: str):
     if prefijo != QR_PREFIX or len(uuid_hex) != 32 or len(firma_recibida) != 32:
         return None
 
-    clave = settings.QR_SIGNING_KEY.encode('utf-8')
-    firma_esperada = hmac.new(clave, uuid_hex.encode('utf-8'), hashlib.sha256).hexdigest()[:32]
-    if not hmac.compare_digest(firma_recibida.lower(), firma_esperada.lower()):
+    claves_validas = [settings.QR_SIGNING_KEY]
+    legacy = os.environ.get('QR_LEGACY_SIGNING_KEY', '').strip()
+    if legacy and legacy not in claves_validas:
+        claves_validas.append(legacy)
+
+    firma_ok = False
+    for clave_str in claves_validas:
+        firma_esperada = hmac.new(
+            clave_str.encode('utf-8'),
+            uuid_hex.encode('utf-8'),
+            hashlib.sha256,
+        ).hexdigest()[:32]
+        if hmac.compare_digest(firma_recibida.lower(), firma_esperada.lower()):
+            firma_ok = True
+            break
+
+    if not firma_ok:
         return None
 
     try:
