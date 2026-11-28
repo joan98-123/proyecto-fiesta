@@ -283,6 +283,7 @@
             <p class="font-semibold ${esPendiente ? 'text-rose-100' : 'text-white'}">
               ${escapeHtml(t.apellidos_nombres)}
               ${t.numero_sorteo ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-gold-400 border border-gold-400/40">🎟️ #${escapeHtml(t.numero_sorteo)}</span>` : ''}
+              ${t.sin_almuerzo ? '<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-500/25 text-orange-200 border border-orange-400/50">⚠️ SIN ALMUERZO</span>' : ''}
               ${t.tipo_asistente === 'DOCENTE' ? '<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/35">DOCENTE</span>' : ''}
             </p>
             <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)}</p>

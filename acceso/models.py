@@ -213,6 +213,11 @@ class Ticket(models.Model):
         db_index=True,
         verbose_name='N° Ticket Sorteo',
     )
+    sin_almuerzo = models.BooleanField(
+        default=False,
+        db_index=True,
+        verbose_name='Sin Almuerzo (Última Hora)',
+    )
 
     class Meta:
         verbose_name = 'Entrada / Ticket'

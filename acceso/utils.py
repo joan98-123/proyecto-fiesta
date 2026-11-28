@@ -675,9 +675,10 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
             dni_upper = dni_raw.upper()
 
             es_docente = ('DOCENTE' in dni_upper) or ('DOCENTE' in codigo_upper)
-            es_invitado_externo = (not es_docente) and ('EXTERNO' in codigo_upper or 'INVITADO' in codigo_upper)
+            es_aparte = 'APARTE' in codigo_upper
+            es_invitado_externo = (not es_docente) and (es_aparte or 'EXTERNO' in codigo_upper or 'INVITADO' in codigo_upper)
 
-            if es_docente or es_invitado_externo or 'FALTA' in codigo_upper:
+            if es_docente or es_invitado_externo or es_aparte or 'FALTA' in codigo_upper:
                 codigo = ''
             else:
                 codigo = normalizar_codigo(codigo_raw)
@@ -768,10 +769,13 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 existente.apellidos_nombres = nombre_completo[:200]
                 if codigo:
                     existente.codigo_alumno = codigo
+                elif es_aparte or es_invitado_externo or es_docente:
+                    existente.codigo_alumno = ''
                 if celular:
                     existente.celular = celular
                 existente.es_matriculado = es_matriculado
                 existente.tipo_asistente = tipo_asistente
+                existente.sin_almuerzo = es_aparte
                 existente.padron_ref = padron_obj
                 existente.monto = monto_final
                 existente.metodo_pago = metodo
@@ -802,6 +806,7 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                     origen=Ticket.OrigenRegistro.PREVENTA_EXCEL,
                     tipo_asistente=tipo_asistente,
                     es_matriculado=es_matriculado,
+                    sin_almuerzo=es_aparte,
                     padron_ref=padron_obj,
                     monto=monto_final,
                     monto_pagado=monto_abonado,

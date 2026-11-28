@@ -410,6 +410,7 @@ def api_dashboard_datos(request):
             'codigo_alumno': t.codigo_alumno or 'Externo',
             'apellidos_nombres': t.apellidos_nombres,
             'numero_sorteo': t.numero_sorteo,
+            'sin_almuerzo': t.sin_almuerzo,
             'es_matriculado': t.es_matriculado,
             'tipo_asistente': t.tipo_asistente,
             'tipo_asistente_display': t.get_tipo_asistente_display(),
@@ -451,6 +452,7 @@ def api_dashboard_datos(request):
             'codigo_alumno': t.codigo_alumno or '-',
             'apellidos_nombres': t.apellidos_nombres,
             'numero_sorteo': t.numero_sorteo,
+            'sin_almuerzo': t.sin_almuerzo,
             'es_matriculado': t.es_matriculado,
             'tipo_asistente': t.tipo_asistente,
             'tipo_asistente_display': t.get_tipo_asistente_display(),
@@ -641,9 +643,10 @@ def api_procesar_escaneo(request):
         info_asistente = {
             'apellidos_nombres': ticket.apellidos_nombres,
             'dni': ticket.dni,
-            'codigo_alumno': ticket.codigo_alumno or 'Externo',
+            'codigo_alumno': ticket.codigo_alumno or ticket.get_tipo_asistente_display(),
             'tarifa': f'S/ {ticket.monto:.2f}',
             'es_matriculado': ticket.es_matriculado,
+            'sin_almuerzo': ticket.sin_almuerzo,
             'estado_asistencia': ticket.estado_asistencia,
         }
 
