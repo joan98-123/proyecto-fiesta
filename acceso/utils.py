@@ -5,6 +5,7 @@ import hmac
 import io
 import os
 import re
+import secrets
 import sqlite3
 import tempfile
 import unicodedata
@@ -169,15 +170,45 @@ def _cargar_fuente(size: int, bold: bool = False):
         return ImageFont.load_default()
 
 
+def asignar_numero_sorteo_si_corresponde(ticket: Ticket) -> str:
+    """
+    Asigna un número aleatorio único de 3 dígitos ('001'..'999') SOLO a
+    alumnos MATRICULADOS con pago confirmado (PAGADO).
+    Si ya tiene número asignado, lo conserva intacto.
+    """
+    es_mat = (ticket.tipo_asistente == Ticket.TipoAsistente.MATRICULADO) or (
+        ticket.es_matriculado and ticket.tipo_asistente != Ticket.TipoAsistente.DOCENTE
+    )
+    if not es_mat or ticket.estado_pago != Ticket.EstadoPago.PAGADO:
+        return ''
+    if ticket.numero_sorteo:
+        return ticket.numero_sorteo
+
+    usados = set(
+        Ticket.objects.exclude(numero_sorteo__isnull=True)
+        .exclude(numero_sorteo='')
+        .values_list('numero_sorteo', flat=True)
+    )
+    disponibles = [f'{n:03d}' for n in range(1, 1000) if f'{n:03d}' not in usados]
+    if not disponibles:
+        return ''
+
+    elegido = secrets.choice(disponibles)
+    ticket.numero_sorteo = elegido
+    ticket.save(update_fields=['numero_sorteo'])
+    return elegido
+
+
 def generar_pase_png_bytes(ticket: Ticket) -> bytes:
     """
     Genera una tarjeta PNG HD descargable con el QR firmado + Nombres y Apellidos,
-    DNI, Código de Estudiante y estado PAGADO listo para presentar en puerta.
+    DNI, Código de Estudiante, N° de Ticket de Sorteo (si es matriculado) y estado PAGADO.
     """
     import textwrap
     from PIL import Image, ImageDraw
 
-    W, H = 900, 1260
+    tiene_sorteo = bool(ticket.numero_sorteo)
+    W, H = 900, (1370 if tiene_sorteo else 1260)
     img = Image.new('RGB', (W, H), '#070B14')
     draw = ImageDraw.Draw(img)
 
@@ -191,6 +222,7 @@ def generar_pase_png_bytes(ticket: Ticket) -> bytes:
     f_name = _cargar_fuente(34, bold=True)
     f_label = _cargar_fuente(20, bold=False)
     f_value = _cargar_fuente(30, bold=True)
+    f_sorteo = _cargar_fuente(42, bold=True)
     f_footer = _cargar_fuente(20, bold=False)
 
     def draw_centered(y, text, font, fill):
@@ -252,15 +284,23 @@ def generar_pase_png_bytes(ticket: Ticket) -> bytes:
     draw.text((492, y_cards + 18), 'CÓDIGO DE ALUMNO', font=f_label, fill='#94A3B8')
     draw.text((492, y_cards + 52), str(cod_texto)[:16], font=f_value, fill='#F5C451')
 
+    y_next = y_cards + card_h + 24
+
+    # Cuadro destacado del N° de Ticket para el Sorteo (solo Matriculados)
+    if tiene_sorteo:
+        draw.rounded_rectangle([72, y_next, W - 72, y_next + 104], radius=22, fill='#291D0A', outline='#F5C451', width=3)
+        draw_centered(y_next + 12, 'N° DE TICKET PARA EL SORTEO', f_label, '#FDE68A')
+        draw_centered(y_next + 42, f'#{ticket.numero_sorteo}', f_sorteo, '#F5C451')
+        y_next += 126
+
     # Pill inferior de estado PAGADO
-    y_pill = y_cards + card_h + 28
     tipo_lbl = ticket.get_tipo_asistente_display().upper()
     estado_txt = f'PAGADO  ·  S/ {ticket.monto:.2f}  ·  {tipo_lbl}'
-    draw.rounded_rectangle([140, y_pill, W - 140, y_pill + 54], radius=27, fill='#064E3B', outline='#10B981', width=2)
-    draw_centered(y_pill + 14, estado_txt, f_badge, '#6EE7B7')
+    draw.rounded_rectangle([140, y_next, W - 140, y_next + 54], radius=27, fill='#064E3B', outline='#10B981', width=2)
+    draw_centered(y_next + 14, estado_txt, f_badge, '#6EE7B7')
 
     # Pie de página
-    draw_centered(H - 84, 'Presenta este pase en puerta · Control de Acceso Anti-Passback', f_footer, '#64748B')
+    draw_centered(H - 76, 'Presenta este pase en puerta · Control de Acceso Anti-Passback', f_footer, '#64748B')
 
     buf = io.BytesIO()
     img.save(buf, format='PNG', optimize=True)
@@ -750,6 +790,8 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 else:
                     existente.qr_payload = None
                 existente.save()
+                if existente.estado_pago == Ticket.EstadoPago.PAGADO:
+                    asignar_numero_sorteo_si_corresponde(existente)
                 actualizados += 1
             else:
                 ticket = Ticket.objects.create(
@@ -773,6 +815,7 @@ def importar_pagados_desde_bytes(contenido_bytes: bytes, filename: str, operador
                 if estado_pago_final == Ticket.EstadoPago.PAGADO:
                     ticket.qr_payload = generar_token_qr_firmado(ticket.token_uuid)
                     ticket.save(update_fields=['qr_payload'])
+                    asignar_numero_sorteo_si_corresponde(ticket)
                 creados += 1
         except Exception as exc:
             omitidos += 1
@@ -934,8 +977,8 @@ def exportar_reporte_excel() -> bytes:
     # ------------------------------------------------------------------
     ws2 = wb.create_sheet(title='Listado General')
     headers_2 = [
-        'DNI', 'Código Alumno', 'Apellidos y Nombres', 'Celular',
-        'Tipo', 'Tarifa (S/)', 'Método Pago', 'Estado Pago',
+        'DNI', 'Código Alumno', 'Apellidos y Nombres', 'N° Ticket Sorteo',
+        'Tipo', 'Tarifa (S/)', 'Abonado (S/)', 'Método Pago', 'Estado Pago',
         'Estado Presencia', 'Ingresos', 'Salidas',
         'Aprobado Por', 'Fecha Registro', 'Fecha Pago',
     ]
@@ -956,9 +999,10 @@ def exportar_reporte_excel() -> bytes:
             limpiar_celda_excel(t.dni),
             limpiar_celda_excel(t.codigo_alumno or '-'),
             limpiar_celda_excel(t.apellidos_nombres),
-            limpiar_celda_excel(t.celular),
-            'Matriculado' if t.es_matriculado else 'Externo',
+            f'#{t.numero_sorteo}' if t.numero_sorteo else '-',
+            t.get_tipo_asistente_display(),
             float(t.monto),
+            float(t.monto_pagado),
             t.get_metodo_pago_display(),
             t.get_estado_pago_display(),
             t.get_estado_asistencia_display(),
@@ -973,7 +1017,7 @@ def exportar_reporte_excel() -> bytes:
             cell.border = thin_border
             if i % 2 == 0:
                 cell.fill = zebra_fill
-            if c == 6:
+            if c in (6, 7):
                 cell.number_format = '"S/ "#,##0.00'
 
     auto_ajustar_columnas(ws2)

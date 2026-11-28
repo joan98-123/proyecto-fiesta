@@ -211,6 +211,12 @@
         <h3 id="p4-nombre" class="text-base sm:text-lg font-bold text-white uppercase"></h3>
         <p id="p4-sub" class="font-mono text-xs text-slate-400 mt-1"></p>
 
+        <!-- Número de Ticket para el Sorteo (solo Matriculados) -->
+        <div id="p4-sorteo-box" class="hidden mt-4 rounded-2xl bg-amber-500/15 border-2 border-gold-400/60 p-3.5 text-center">
+          <p class="text-[11px] uppercase tracking-widest text-amber-200 font-bold">🎟️ N° de Ticket para el Sorteo</p>
+          <p id="p4-sorteo-num" class="font-mono text-3xl font-extrabold text-gold-400 mt-0.5 tracking-widest">#000</p>
+        </div>
+
         <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10 text-left">
           <div class="glass-subtle rounded-xl p-3">
             <p class="text-[10px] uppercase text-slate-400">Tarifa Pagada</p>
@@ -376,6 +382,13 @@
         document.getElementById('p4-sub').textContent = `DNI ${ticket.dni}${ticket.codigo_alumno ? ' · CÓD ' + ticket.codigo_alumno : ''}`;
         document.getElementById('p4-monto').textContent = `S/ ${ticket.monto} (${ticket.es_matriculado ? 'Matriculado' : 'Externo'})`;
         document.getElementById('p4-presencia').textContent = ticket.estado_asistencia_display;
+        const sorteoBox = document.getElementById('p4-sorteo-box');
+        if (ticket.numero_sorteo) {
+          document.getElementById('p4-sorteo-num').textContent = `#${ticket.numero_sorteo}`;
+          sorteoBox.classList.remove('hidden');
+        } else {
+          sorteoBox.classList.add('hidden');
+        }
         document.getElementById('p4-btn-descargar').href = ticket.qr_download_url;
         setStepper(4);
       }, 320);

@@ -22,6 +22,7 @@ from .forms import (
 )
 from .models import LogAcceso, PadronMatriculado, Ticket
 from .utils import (
+    asignar_numero_sorteo_si_corresponde,
     calcular_tarifa,
     construir_link_whatsapp,
     enviar_qr_whatsapp_automatico,
@@ -77,6 +78,7 @@ def _serializar_ticket_publico(request, ticket: Ticket) -> dict:
         'apellidos_nombres': ticket.apellidos_nombres,
         'codigo_alumno': ticket.codigo_alumno,
         'dni': ticket.dni,
+        'numero_sorteo': ticket.numero_sorteo,
         'es_matriculado': ticket.es_matriculado,
         'tarifa_etiqueta': 'Alumno Matriculado' if ticket.es_matriculado else 'Externo / No Matriculado',
         'monto': f'{ticket.monto:.2f}',
@@ -407,6 +409,7 @@ def api_dashboard_datos(request):
             'dni': t.dni,
             'codigo_alumno': t.codigo_alumno or 'Externo',
             'apellidos_nombres': t.apellidos_nombres,
+            'numero_sorteo': t.numero_sorteo,
             'es_matriculado': t.es_matriculado,
             'tipo_asistente': t.tipo_asistente,
             'tipo_asistente_display': t.get_tipo_asistente_display(),
@@ -428,6 +431,7 @@ def api_dashboard_datos(request):
             Q(dni__icontains=q)
             | Q(apellidos_nombres__icontains=q)
             | Q(codigo_alumno__icontains=q)
+            | Q(numero_sorteo__icontains=q.lstrip('#'))
         )
     if filtro_pago in dict(Ticket.EstadoPago.choices):
         qs = qs.filter(estado_pago=filtro_pago)
@@ -446,6 +450,7 @@ def api_dashboard_datos(request):
             'dni': t.dni,
             'codigo_alumno': t.codigo_alumno or '-',
             'apellidos_nombres': t.apellidos_nombres,
+            'numero_sorteo': t.numero_sorteo,
             'es_matriculado': t.es_matriculado,
             'tipo_asistente': t.tipo_asistente,
             'tipo_asistente_display': t.get_tipo_asistente_display(),
@@ -523,6 +528,7 @@ def api_confirmar_pago(request, ticket_id):
         ticket.pagado_en = timezone.now()
         ticket.aprobado_por = request.user
         ticket.save(update_fields=['metodo_pago', 'qr_payload', 'estado_pago', 'monto_pagado', 'nota_pago', 'pagado_en', 'aprobado_por'])
+        asignar_numero_sorteo_si_corresponde(ticket)
 
     return JsonResponse({
         'ok': True,

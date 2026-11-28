@@ -85,8 +85,8 @@
         <p id="resumen-paginacion" class="text-xs text-slate-400 mt-0.5">Cargando...</p>
       </div>
       <div class="flex flex-col sm:flex-row gap-2.5 w-full md:w-auto">
-        <input id="filtro-q" type="search" placeholder="Buscar DNI, nombre o código..."
-               class="input-dark rounded-xl px-3.5 py-2 text-xs sm:text-sm w-full sm:w-64">
+        <input id="filtro-q" type="search" placeholder="Buscar DNI, nombre, código o #sorteo..."
+               class="input-dark rounded-xl px-3.5 py-2 text-xs sm:text-sm w-full sm:w-72">
         <select id="filtro-pago" class="input-dark rounded-xl px-3 py-2 text-xs sm:text-sm">
           <option value="">Todos los pagos</option>
           <option value="PAGADO">Pagado Completo</option>
@@ -282,6 +282,7 @@
           <td class="py-3 px-3">
             <p class="font-semibold ${esPendiente ? 'text-rose-100' : 'text-white'}">
               ${escapeHtml(t.apellidos_nombres)}
+              ${t.numero_sorteo ? `<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-gold-400 border border-gold-400/40">🎟️ #${escapeHtml(t.numero_sorteo)}</span>` : ''}
               ${t.tipo_asistente === 'DOCENTE' ? '<span class="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/35">DOCENTE</span>' : ''}
             </p>
             <p class="font-mono text-[11px] text-slate-400">DNI ${escapeHtml(t.dni)} · Cód: ${escapeHtml(t.codigo_alumno)}</p>
@@ -310,7 +311,7 @@
 
   function mostrarModalQrTicket(t) {
     document.getElementById('mqr-nombre').textContent = t.apellidos_nombres;
-    document.getElementById('mqr-sub').textContent = `DNI ${t.dni} · S/ ${t.monto}`;
+    document.getElementById('mqr-sub').textContent = `DNI ${t.dni} · S/ ${t.monto}${t.numero_sorteo ? ' · 🎟️ Sorteo #' + t.numero_sorteo : ''}`;
     document.getElementById('mqr-img').src = t.qr_base64;
     document.getElementById('mqr-download').href = t.qr_download_url;
     document.getElementById('modal-qr').classList.remove('hidden');

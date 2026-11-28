@@ -205,6 +205,14 @@ class Ticket(models.Model):
     ultimo_acceso_en = models.DateTimeField(null=True, blank=True)
     total_ingresos = models.PositiveIntegerField(default=0)
     total_salidas = models.PositiveIntegerField(default=0)
+    numero_sorteo = models.CharField(
+        max_length=3,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        verbose_name='N° Ticket Sorteo',
+    )
 
     class Meta:
         verbose_name = 'Entrada / Ticket'

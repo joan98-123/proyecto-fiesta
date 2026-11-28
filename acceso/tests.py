@@ -205,13 +205,23 @@ class FiestaControlAccesoTests(TestCase):
         p_res = self.client.get(reverse('acceso:pase_digital', args=[t_ext.token_uuid]))
         self.assertEqual(p_res.status_code, 200)
 
-        # Descarga del Pase Digital completo en PNG (900x1260 con QR + Nombres + DNI + Código)
+        # Descarga del Pase Digital completo en PNG (900x1260 para externo sin sorteo)
         from PIL import Image
         dl_res = self.client.get(reverse('acceso:descargar_qr_png', args=[t_ext.token_uuid]))
         self.assertEqual(dl_res.status_code, 200)
         self.assertEqual(dl_res['Content-Type'], 'image/png')
+        self.assertIsNone(t_ext.numero_sorteo)
         im = Image.open(io.BytesIO(dl_res.content))
         self.assertEqual(im.size, (900, 1260))
+
+        # Matriculado recibe número aleatorio único de 3 dígitos y PNG extendido (900x1370)
+        t_mat = Ticket.objects.get(dni='71234561')
+        self.assertIsNotNone(t_mat.numero_sorteo)
+        self.assertRegex(t_mat.numero_sorteo, r'^\d{3}$')
+        dl_mat = self.client.get(reverse('acceso:descargar_qr_png', args=[t_mat.token_uuid]))
+        self.assertEqual(dl_mat.status_code, 200)
+        im_mat = Image.open(io.BytesIO(dl_mat.content))
+        self.assertEqual(im_mat.size, (900, 1370))
 
     def test_envio_automatico_whatsapp_waha_y_evolution(self):
         import os
